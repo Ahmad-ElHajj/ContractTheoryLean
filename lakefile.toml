@@ -25,3 +25,8 @@ globs = ["Domains.+", "MathlibExt.+"]
 [[lean_lib]]
 name = "LinearContractTheory"
 globs = ["LinearContractTheory", "LinearContractTheory.+"]
+
+# Stage C: curved contracts t_j = α (e^{λ x_j} − 1)/λ (proposal.tex, main.tex), building on DRT.
+[[lean_lib]]
+name = "CurvedContracts"
+globs = ["CurvedContracts.+"]
