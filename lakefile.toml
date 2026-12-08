@@ -1,7 +1,7 @@
 name = "LinearContractTheory"
 version = "0.1.0"
 keywords = ["math", "economics", "contract-theory", "formalization"]
-defaultTargets = ["LinearContractTheory"]
+defaultTargets = ["LinearContractTheory", "CurvedContracts"]
 
 [leanOptions]
 pp.unicode.fun = true
@@ -29,4 +29,4 @@ globs = ["LinearContractTheory", "LinearContractTheory.+"]
 # Stage C: curved contracts t_j = α (e^{λ x_j} − 1)/λ (proposal.tex, main.tex), building on DRT.
 [[lean_lib]]
 name = "CurvedContracts"
-globs = ["CurvedContracts.+"]
+globs = ["CurvedContracts", "CurvedContracts.+"]

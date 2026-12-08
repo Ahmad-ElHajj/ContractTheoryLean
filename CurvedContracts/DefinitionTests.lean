@@ -5,7 +5,8 @@ Authors: Ahmad El Hajj
 -/
 module
 
-public import CurvedContracts.Showcase
+public import CurvedContracts.Definition
+public import CurvedContracts.Results.PortLemma2
 public import LinearContractTheory.Prelims
 
 /-!
