@@ -15,6 +15,7 @@ imported here: it defines the same names as `Definition.lean` and `Results/`. It
 public import CurvedContracts.Definition
 public import CurvedContracts.Prelims.Phi
 public import CurvedContracts.Prelims.Reduction
+public import CurvedContracts.Prelims.Transfer
 public import CurvedContracts.DefinitionTests
 public import CurvedContracts.Results.Sandwich
 public import CurvedContracts.Results.PropPhi
