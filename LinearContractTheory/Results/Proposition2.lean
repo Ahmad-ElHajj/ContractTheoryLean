@@ -30,7 +30,7 @@ variable [Fintype A] [Fintype O] (M : Model A O)
 convex combination of the other actions has the same distribution at a lower cost.
 (Proved in atlas-lean as `Model.weaklyImplementable_iff_no_cheaperRivalMixture`.) -/
 theorem proposition2 (a : A) : M.WeaklyImplementable a ↔ ¬ M.HasCheaperRivalMixture a := by
-  sorry
+  exact M.weaklyImplementable_iff_no_cheaperRivalMixture a
 
 end
 
