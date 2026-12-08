@@ -4,18 +4,18 @@ Lean 4 formalization of P. Dütting, T. Roughgarden and I. Talgam-Cohen, *Simple
 Contracts* (EC 2019, [arXiv:1808.03713](https://arxiv.org/abs/1808.03713)).
 
 - **Stage A** (done): the classical hidden-action model and DRT's auxiliary definitions.
-- **Stage B** (current): DRT's linear-contract results (Theorems 1–3).
+- **Stage B** (current): DRT's claims (§§2–6, Appendices A–C), stated; proofs to follow.
 - **Stage C**: curved contracts, which live in a separate project.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `LinearContractTheory.lean` | Library root: re-exports atlas, `Definition` and the theorem files. |
-| `LinearContractTheory/Showcase.lean` | Self-contained statement of the main theorems (the reference "challenge" file). Not imported by the root, since it defines the same names as `Definition.lean`. |
-| `LinearContractTheory/Definition.lean` | The Showcase definitions (verbatim) plus proved preliminaries. |
-| `LinearContractTheory/Theorem{1,2,3}.lean` | One file per DRT theorem, statements identical to the Showcase, proofs `sorry`. |
-| `blueprint/Theorem{1,2,3}.md` | Proof plans from Mathlib/atlas to each theorem, listing missing preliminaries. |
+| `LinearContractTheory/Showcase.lean` | Self-contained statement of (almost) every DRT claim, with `sorry` proofs: the reference "challenge" file, audited against the paper. Its docstring lists conventions, departures from the paper's text, and exclusions. Not imported by the root (it defines the same names as `Definition.lean`). |
+| `LinearContractTheory/Definition.lean` | The Showcase definitions, verbatim, plus proved preliminaries. |
+| `LinearContractTheory/Results/*.lean` | One file per DRT claim (44 files, 49 theorems), statements identical to the Showcase, proofs `sorry`. |
+| `blueprint/*.md` | One proof plan per result file: a path from Mathlib/atlas/`Definition.lean` to the claim, and the preliminaries still missing. |
+| `scripts/check_showcase_sync.py` | Checks that `Definition.lean` and `Results/` state exactly what `Showcase.lean` states (verbatim definitions; identical `pp.all` elaboration of every statement). |
 | `vendor/atlas-lean/` | 8 files copied unchanged from facebookresearch/atlas-lean @ `0be3f06`. See `VENDOR.md`. |
 
 ## Build

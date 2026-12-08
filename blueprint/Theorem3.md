@@ -1,114 +1,145 @@
-# Blueprint: DRT Theorem 3 (the factor `n` is tight, even under MLRP)
+# Blueprint: DRT Theorem 3 (the factor n is tight, even under MLRP)
 
-Lean target: `theorem3` in `LinearContractTheory/Theorem3.lean`.
-Paper: DRT §5.1 (proof of Theorem 3, equations (6)–(8)) and Appendix F.1 (Lemma 8, Claim 6).
-
-This is a working plan, not a frozen proof. Its purpose is to list the steps and to find the
-preliminaries still missing from `Definition.lean`.
+Lean target: `theorem3` in `LinearContractTheory/Results/Theorem3.lean`.
+Paper: DRT §5.1 (proof of Theorem 3, (6)–(8), and the remark that the optimal contract is
+monotone); App. F.1 (Lemma 8, Claim 6).
 
 ## Statement
 
 ```lean
 theorem theorem3 (n : ℕ) (hn : 0 < n) (ε : ℝ) (hε : 0 < ε) :
     ∃ M : Model (Fin n) (Fin n),
-      IsSetting M ∧ StrictMono M.reward ∧ (∀ j, ∃ a, 0 < (M.law a).weights j) ∧ MLRP M ∧
-        0 < ALG M ∧ (n - ε) * ALG M ≤ OPT M
+      IsMLRPSetting M ∧
+        0 < ALG M ∧ (n - ε) * ALG M ≤ OPT M ∧ MON M = OPT M
 ```
 
-## Paper construction (0-indexed here: actions and outcomes `i ∈ Fin n`)
+Recall that `IsMLRPSetting M` unfolds to
+`(IsSetting M ∧ Monotone M.reward ∧ EveryOutcomeReachable M) ∧ StrictMono M.reward ∧ MLRP M`.
 
-Fix a parameter `δ ∈ (0, 1)`, chosen below. In DRT it is also called `ε`.
+## Paper construction (0-indexed, parameter `q` = DRT's `ε`)
+
+The setting has full information: action `i` leads to outcome `i` surely.
 
 | quantity | value |
 |---|---|
-| law of action `i` | point mass at outcome `i` (full information) |
-| reward `x_i` | `R_i = δ^{-i}` |
-| cost `c_i` | `δ^{-i} − (i + 1) + δ i` |
-| welfare `R_i − c_i` | `1 + i (1 − δ)` |
-| indifference `α_{i−1,i}` | `1 − δ^{i}` |
-| `(1 − α_{i−1,i}) R_i` | `1` |
+| reward | `x_i = R_i = (q⁻¹)^i` |
+| cost | `c_i = R_i − (i+1) + q·i` |
+| welfare | `R_i − c_i = 1 + i(1 − q)` |
+| indifference share | `α_{i−1,i} = 1 − q^i` |
+| payoff at that share | `(1 − α_{i−1,i}) R_i = 1` |
 
-Facts used:
-- `OPT ≥ welfare(n−1) = n − δ (n − 1)`;
-- `ALG = 1`;
-- `(n − ε) · ALG ≤ OPT` once `δ (n − 1) ≤ ε`.
+- `OPT` is the full welfare, `n − q(n−1)`, extracted by paying `c_{n−1}` on outcome `n−1`.
+- Lemma 8 gives `ALG ≤ 1`.
+- The optimal contract `(0, …, 0, c_{n−1})` is monotone.
 
-**Choice of `δ`:** `δ := min ε 1 / (n + 1)`. Then `0 < δ < 1` and `δ (n − 1) < ε`.
+## Shared helper: the DRT family (proposed file `Results/DRTFamily.lean`)
+
+Theorems 3 and 7, and probably Corollary 6 and Theorem 6, all use these `(R, c)`. Put the
+real-number facts in one place. For `q : ℝ` and `i : ℕ`:
+
+```lean
+noncomputable def drtR (q : ℝ) (i : ℕ) : ℝ := q⁻¹ ^ i
+noncomputable def drtC (q : ℝ) (i : ℕ) : ℝ := q⁻¹ ^ i - (i + 1) + q * i
+```
+
+Facts, all for `0 < q < 1`:
+- **(F1)** `drtR q i = q * drtR q (i+1)`, hence `R_{i+1} − R_i = (1 − q) R_{i+1}`.
+- **(F2)** `c_{i+1} − c_i = (1 − q)(R_{i+1} − 1)`. This is `> 0`, because
+  `R_{i+1} > 1` by `one_lt_pow₀` and `one_lt_inv₀`.
+- **(F3)** `drtC q 0 = 0`, `0 ≤ drtC q i`, and `drtC q` is `StrictMono`
+  (`strictMono_nat_of_lt_succ`).
+- **(F4)** `drtR q i − drtC q i = 1 + i(1 − q)`, which is `StrictMono` in `i`.
+- **(F5) Step identity**, the heart of Lemma 8 and of `N = n` in Theorem 7:
+  `(α R_{i+1} − c_{i+1}) − (α R_i − c_i) = (1 − q)(1 − (1 − α) R_{i+1})`.
+- **(F6) Linear payoff bound.** If the agent weakly prefers `i+1` to `i` at share `α`, then by F5
+  `(1 − α) R_{i+1} ≤ 1`. For `i = 0`: `(1 − α) R_0 = 1 − α ≤ 1` when `α ≥ 0`.
+
+So every linear contract `α ≥ 0` earns `≤ 1`. Only the comparison with the predecessor is used,
+not DRT's full Lemma 8.
 
 ## Proposed Lean route
 
-### Step 1. Build the model (`T3.model n δ`)
+1. **Choose the parameter** `q := min (1/2) (ε / (2n))`. Then `0 < q ≤ 1/2` and
+   `q (n − 1) ≤ ε/2 < ε`.
+2. **Model.**
+   - `law i := StdSimplex.single i`;
+   - `reward j := drtR q j`;
+   - `cost i := drtC q i`;
+   - `cost_nonneg` from F3.
 
-- `law i := StdSimplex.single i`. Mathlib has `Convexity.StdSimplex.single`.
-- `reward i := (δ⁻¹) ^ (i : ℕ)`. Use natural-number powers of `δ⁻¹` to avoid `zpow`.
-- `cost i := (δ⁻¹) ^ i − (i + 1) + δ * i`.
-- `cost_nonneg`: `c_0 = 0` and `c` is increasing. Equivalently `δ⁻¹^i ≥ 1 + i (1 − δ)`, which
-  follows from Bernoulli's inequality (`one_add_mul_le_pow`) since `δ⁻¹ ≥ 1 + (1 − δ)`.
-- `expReward i = R_i`: `expectedUtility f (single i) = f i`. This is a new small lemma; it may
-  already follow by `simp` from Mathlib's `StdSimplex.single` weights.
+   By `payment_eq_of_law_eq_single` (via atlas `expectedUtility_single`):
+   - `M.payment t i = t i`;
+   - `expReward M i = drtR q i`.
+3. **`IsMLRPSetting`.**
+   - Rewards nonnegative: `pow_nonneg`.
+   - A1: `R` is `StrictMono` (`pow_lt_pow_right₀`), so injective. `R_a < R_b → a < b → c_a < c_b`
+     by F3 composed with `Fin.val`.
+   - A2: unique welfare maximizer `Fin.last`, by F4.
+   - A3: `drtC q 0 = 0`.
+   - `Monotone reward` from `StrictMono.monotone`.
+   - Reachable: `(single j).weights j = 1`.
+   - MLRP: with `c_a < c_{a'}` (so `a < a'`) and `j < j'`, the product
+     `(single a').w j * (single a).w j'` is nonzero only if `j = a'` and `j' = a`, which is
+     impossible. Use `simp [Finsupp.single_apply]` and split cases.
+4. **`ALG ≤ 1`.**
+   - Apply `isLUB_ALG.2`.
+   - For `α ≥ 0`: `exists_implements` gives an implemented `i`, so `payoff = (1 − α) R_i` by
+     `payoff_eq` and `profit_linearWage`.
+   - If `i = 0`, F6 applies directly.
+   - Otherwise apply F6 to `ha.1.1 (i−1)`, rewritten with `agentUtility_linearWage`.
+   - Fin/ℕ bookkeeping: work with `(i : ℕ)` and the predecessor `⟨i − 1, _⟩`.
+5. **`1 ≤ ALG`, hence `0 < ALG`.**
+   - `α = 0` strictly implements action `0`: utilities are `−c_j < 0 = −c_0` for `j ≠ 0`. Use
+     atlas `selected_of_strict`; IR is `0 ≤ 0`.
+   - `payoff = R_0 = 1`. Then `isLUB_ALG.1 ⟨0, le_rfl, _⟩`.
+6. **`OPT` and `MON`.** Write `n = k + 1`, via `obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'`.
+   Let `t* := Pi.single (Fin.last k) (drtC q k)`.
+   - `t*` has limited liability and is `Monotone`: if `o ≤ o'` and `o = last` then `o' = last`.
+   - Agent utility: `0` at `last`, `−c_j ≤ 0` elsewhere. So `last` is a best response with
+     utility `0`, and it maximizes welfare (F4).
+   - `implements_of_full_extraction` then gives `Implements M t* last` and
+     `payoff t* = welfare last = n − q(n−1)`.
+   - `OPT ≤ welfare last` by `OPT_le_of_welfare_le` (see `Lemma5.md`).
+   - `welfare last = payoff t* ≤ MON` by `isLUB_MON.1`.
+   - `MON ≤ OPT` by `MON_le_OPT`.
+   - Hence `MON = OPT = n − q(n−1)`.
+7. **Ratio.**
+   - If `n − ε ≤ 0`: `(n − ε)·ALG ≤ 0 ≤ OPT`.
+   - Otherwise `(n − ε)·ALG ≤ n − ε ≤ n − q(n−1) = OPT`, by `ALG ≤ 1` and step 1.
+     `nlinarith` handles this.
 
-### Step 2. The hypotheses of `IsSetting`, and the normalizations
+## Depends on
 
-- **Rewards nonnegative:** powers of a positive number are positive.
-- **A1:** `R` is strictly increasing, since `δ⁻¹ > 1` (`pow_lt_pow_right₀`), hence injective. For
-  `R_a < R_b`, i.e. `a < b`, we also have `c_a < c_b`, because
-  `c_{i+1} − c_i = (R_{i+1} − R_i)(1 − 1/R_{i+1}) > 0` for `i + 1 ≥ 1`.
-  - The closed form makes this `c_{i+1} − c_i = (1 − δ)(δ⁻¹^{i+1} − 1) > 0`.
-  - Monotonicity on `Fin n` comes from the one-step bound via `strictMono_nat_of_lt_succ` (or the
-    `Fin` version).
-- **A2:** the welfare `1 + i (1 − δ)` is strictly increasing in `i`, so `n − 1` is the unique
-  maximizer.
-- **A3:** `c_0 = 0`.
-- **`StrictMono M.reward`:** shown above.
-- **Every outcome reachable:** `(law j).weights j = 1`.
-- **MLRP:** with point masses, take `a, a'` with `c_a < c_{a'}`, hence `a < a'`, and outcomes
-  `j < j'`. Then `F = δ_{a'}` and `G = δ_a` give `F_j G_{j'} ≤ F_{j'} G_j`, because the left side
-  is nonzero only when `j = a'` and `j' = a`, which would mean `a' < a`. Unfold the weights of
-  `single` and split cases.
+- Results: none, beyond the helper file `DRTFamily.lean`.
+- Definition.lean:
+  - `exists_implements`, `payoff_eq`, `profit_linearWage`, `agentUtility_linearWage`;
+  - `isLUB_ALG`, `isLUB_OPT`, `isLUB_MON`.
+- atlas: `expectedUtility_single`, `selected_of_strict`.
+- Mathlib:
+  - `StdSimplex.single`, `StdSimplex.weights_single`, `Finsupp.single_apply`;
+  - `pow_lt_pow_right₀`, `one_lt_pow₀`, `one_lt_inv₀`, `strictMono_nat_of_lt_succ`;
+  - `Fin.last`, `Pi.single`, `Nat.exists_eq_succ_of_ne_zero`.
 
-### Step 3. `ALG = 1` (DRT Lemma 8 and equation (8))
+## Missing preliminaries
 
-- **`ALG ≤ 1`.** Suppose `linearWage α`, with `α ≥ 0`, implements `i`. Then:
-  - if `i = 0`: `payoff = (1 − α) · 1 ≤ 1`;
-  - if `i > 0`: `i` is a best response, so `α R_i − c_i ≥ α R_{i−1} − c_{i−1}`. This gives
-    `α ≥ α_{i−1,i} = 1 − δ^i`, hence `(1 − α) R_i ≤ δ^i δ^{-i} = 1`.
-
-  Close with `csSup_le` (nonempty: `α = 0`) and `payoff_eq`. This avoids DRT's full Lemma 8: only
-  the comparison with the predecessor `i − 1` is needed.
-- **`ALG ≥ 1`, in particular `ALG > 0`.** The contract `α = 0` implements action `0`, the unique
-  zero-cost action, so `payoff = R_0 = 1`. Then use `isLUB_ALG.1`.
-
-### Step 4. `OPT ≥ n − δ (n − 1)` (full extraction)
-
-- Take the contract `t := c_{n−1} · 1[outcome = n − 1]`. It has limited liability because
-  `c ≥ 0`.
-- The agent's utility is `0` at action `n − 1` and `−c_i ≤ 0` at every other action, so `n − 1`
-  is a best response.
-- The only other best response is action `0`, which also has utility `0`. The tie-break selects
-  `n − 1`, since `R_{n−1} − c_{n−1} = n − δ(n−1) ≥ 1 = R_0`.
-- So `payoff t = welfare(n − 1)`, and `isLUB_OPT.1` gives `OPT ≥ payoff t`.
-- This is a direct instance of atlas `observable_attains` (and `exists_implements`); no LP is
-  needed.
-
-### Step 5. Conclude
-
-Here `ALG = 1` and `OPT ≥ n − δ (n − 1)`.
-- If `n − ε ≤ 0`: `(n − ε) · ALG ≤ 0 ≤ OPT`.
-- Otherwise: `(n − ε) · 1 ≤ n − δ (n − 1) ≤ OPT`, because `δ (n − 1) ≤ ε`.
-
-## Missing preliminaries to add to `Definition.lean`
-
-1. `expectedUtility f (StdSimplex.single i) = f i` (and weights of `single`), unless Mathlib
-   `simp` already does it.
-2. A small lemma: for a point-mass law, `payment t a = t a`.
-3. Possibly a general "full information" lemma: if laws are point masses on distinct outcomes,
-   then `OPT ≥ max welfare`. It is reusable, but only Step 4 needs it.
+- `payment_eq_of_law_eq_single {a o} (h : M.law a = StdSimplex.single o) (t : O → ℝ) :
+  M.payment t a = t o`. Proof: `rw [Model.payment, h, expectedUtility_single]`. It generalizes
+  `expReward_eq_of_law_eq_single` in `Observation3.md`.
+- `OPT_le_of_welfare_le` (see `Lemma5.md`).
+- `MON_le_OPT [Preorder O] : MON M ≤ OPT M`. Proof: `isLUB_MON.2`, rintro, then `isLUB_OPT.1`.
+- `implements_of_full_extraction {t a} (hbr : M.BestResponse t a)
+  (h0 : M.agentUtility t a = 0) (hmax : ∀ b, welfare M b ≤ welfare M a) :
+  Implements M t a ∧ payoff M t = welfare M a`.
+  - Proof: for any best response `j`, `0 = U_a ≤ U_j`, so
+    `profit_j = welfare_j − U_j ≤ welfare_a = profit_a`. IR is `h0.ge`.
+  - It is also used by Theorem 7.
+- The `DRTFamily` helper above: `drtR`, `drtC` and facts F1–F6.
 
 ## Notes and risks
 
-- **Fully explicit, no topology.** This is the easiest of the three theorems and a good first
-  target.
-- **Arithmetic.** The real-power arithmetic (`δ⁻¹ ^ i`, Bernoulli) is the only fiddly part; use
-  `field_simp`, `pow_succ`, `one_add_mul_le_pow`, `pow_lt_pow_right₀`.
-- **Small `n`.** `n = 1` needs no special case: `OPT ≥ 1 = n − δ·0`, `ALG = 1`, and the claim is
-  `(1 − ε) ≤ OPT`.
+- **Medium-easy.** Everything is explicit. The only friction is `Fin n` versus `ℕ` indices and
+  real powers.
+- **Small `n`.** `n = 1` needs no special case: one action and one outcome, `OPT = MON = 1`,
+  `ALG = 1`. MLRP is vacuous; A1 and A2 are trivial.
+- **`MON = OPT`.** This is the new conjunct. It only needs `t*` to be monotone, which holds
+  because it pays only at the top outcome.
