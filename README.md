@@ -15,6 +15,7 @@ Contracts* (EC 2019, [arXiv:1808.03713](https://arxiv.org/abs/1808.03713)).
 | `LinearContractTheory/Definition.lean` | The Showcase definitions, verbatim, plus proved preliminaries. |
 | `LinearContractTheory/Results/*.lean` | One file per DRT claim (44 files, 49 theorems), statements identical to the Showcase, proofs `sorry`. |
 | `blueprint/*.md` | One proof plan per result file: a path from Mathlib/atlas/`Definition.lean` to the claim, and the preliminaries still missing. |
+| `PAPER_ERRATA.md` | Where DRT's text is wrong or imprecise, with counterexamples, and what the Lean statements say instead. |
 | `scripts/check_showcase_sync.py` | Checks that `Definition.lean` and `Results/` state exactly what `Showcase.lean` states (verbatim definitions; identical `pp.all` elaboration of every statement). |
 | `vendor/atlas-lean/` | 8 files copied unchanged from facebookresearch/atlas-lean @ `0be3f06`. See `VENDOR.md`. |
 
