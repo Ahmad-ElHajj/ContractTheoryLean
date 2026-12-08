@@ -6,6 +6,8 @@ Authors: Ahmad El Hajj
 module
 
 public import LinearContractTheory.Definition
+public import LinearContractTheory.Prelims
+public import LinearContractTheory.Results.Observation5
 
 /-!
 # DRT Corollary 5: linear contracts beat affine ones in the worst case (§4)
@@ -31,7 +33,13 @@ variable [Fintype A] [Fintype O]
 theorem corollary5 (S : AmbiguousSetting A O) (hS : S.IsAmbiguous) {α₀ α₁ : ℝ} (h₀ : 0 ≤ α₀)
     (h₁ : 0 ≤ α₁) :
     ∃ α ≥ 0, S.worstCase (S.affineContract α₀ α₁) ≤ S.worstCase (S.linearContract α) := by
-  sorry
+  refine ⟨α₁, h₁, (S.isGLB_worstCase hS (S.linearContract α₁)).2 ?_⟩
+  rintro _ ⟨G, hG, rfl⟩
+  calc S.worstCase (S.affineContract α₀ α₁)
+      ≤ payoff (S.toModel G) (S.affineContract α₀ α₁) :=
+        (S.isGLB_worstCase hS (S.affineContract α₀ α₁)).1 ⟨G, hG, rfl⟩
+    _ ≤ payoff (S.toModel G) (S.linearContract α₁) :=
+        observation5 (S.toModel G) (AmbiguousSetting.isSetting_toModel hS hG) h₀ h₁
 
 end
 
