@@ -24,3 +24,4 @@ globs = ["Domains.+", "MathlibExt.+"]
 # Project code: DRT, Simple versus Optimal Contracts (arXiv:1808.03713).
 [[lean_lib]]
 name = "LinearContractTheory"
+globs = ["LinearContractTheory", "LinearContractTheory.+"]
