@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Prelims.Reduction
 
 /-!
 # main.tex §4, opening paragraph: the reduction to linear contracts on `G_λ`
@@ -43,6 +44,8 @@ def sec4_reduction : Prop :=
         (1 - α) * expTransfer M lam a
 
 theorem sec4_reduction_verdict : sec4_reduction := by
-  sorry
+  intro A O _ _ M _ α lam a
+  refine ⟨curvedWage_eq_linearWage M α lam, rfl, profit_curvedWage M α lam a, ?_⟩
+  rw [profit_linearWage, expReward_transformedModel]
 
 end CurvedContracts
