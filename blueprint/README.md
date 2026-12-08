@@ -1,5 +1,7 @@
 # Blueprints
 
+**Status (2026-12-08): every result is proved.** These plans were written before the proofs and are kept as documentation; where a proof took another route, the agent's route is in the Lean file.
+
 There is one proof plan per file in `LinearContractTheory/Results/`. Each plan names the facts it uses:
 
 - the proved preliminaries in `Definition.lean`;
