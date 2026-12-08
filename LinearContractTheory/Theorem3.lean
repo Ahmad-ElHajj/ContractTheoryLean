@@ -1,0 +1,32 @@
+/-
+Copyright (c) 2026 Ahmad El Hajj. All rights reserved.
+Released under Apache 2.0 license.
+Authors: Ahmad El Hajj
+-/
+module
+
+public import LinearContractTheory.Definition
+
+/-!
+# DRT Theorem 3: the factor `n` is tight, even under MLRP (§5.1)
+
+Blueprint: `blueprint/Theorem3.md`. The statement is identical to `theorem3` in `Showcase.lean`.
+-/
+
+@[expose] public section
+
+open Domains.Economics.HiddenAction Domains.Economics.BinaryContracts
+open MathlibExt.Economics.ExpectedUtility Convexity
+
+namespace LinearContractTheory
+
+/-- **DRT Theorem 3.** For every `n` and `ε > 0` there is a setting with `n` actions and `n`
+outcomes (sorted by increasing reward, each reachable), satisfying MLRP, where linear contracts
+lose a factor of at least `n − ε`. -/
+theorem theorem3 (n : ℕ) (hn : 0 < n) (ε : ℝ) (hε : 0 < ε) :
+    ∃ M : Model (Fin n) (Fin n),
+      IsSetting M ∧ StrictMono M.reward ∧ (∀ j, ∃ a, 0 < (M.law a).weights j) ∧ MLRP M ∧
+        0 < ALG M ∧ (n - ε) * ALG M ≤ OPT M := by
+  sorry
+
+end LinearContractTheory
