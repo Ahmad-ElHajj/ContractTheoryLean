@@ -35,7 +35,16 @@ theorem example6 (M : Model (Fin 2) (Fin 3)) (hM : IsExample6 M) :
       (∀ o, (M.law 1).weights o = 1/3 * ![1, 0, 0] o + 2/3 * ![0, 1/4, 3/4] o) ∧
       LikelihoodRatioMonotone ![1, 0, 0] ![1, 0, 0] ∧
       LikelihoodRatioMonotone ![0, 1/4, 3/4] ![0, 1/2, 1/2] := by
-  sorry
+  obtain ⟨-, h0, h1, hc0, hc1⟩ := hM
+  refine ⟨fun h => ?_, fun o => ?_, fun o => ?_, fun j j' hjj' => ?_, fun j j' hjj' => ?_⟩
+  · have := h 0 1 (by rw [hc0, hc1]; norm_num) 0 1 (by decide)
+    rw [h0, h1, h0, h1] at this
+    norm_num at this
+  · rw [h0]; fin_cases o <;> norm_num
+  · rw [h1]; fin_cases o <;> norm_num
+  · fin_cases j <;> fin_cases j' <;> simp_all
+  · fin_cases j <;> fin_cases j' <;> simp_all
+    norm_num
 
 end
 

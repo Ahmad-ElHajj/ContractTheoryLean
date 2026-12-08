@@ -31,7 +31,7 @@ individually rational choice of action"). -/
 theorem exists_implements_of_limitedLiability (hM : IsSetting M) (t : O → ℝ)
     (ht : Model.LimitedLiability t) :
     ∃ a, Implements M t a := by
-  sorry
+  exact exists_implements hM.2.2.2 ht
 
 end
 

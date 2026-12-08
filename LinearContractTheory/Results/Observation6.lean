@@ -31,7 +31,15 @@ variable [Fintype A] [Fintype O] (M : Model A O)
 theorem observation6 (hM : IsSetting M) {a a' : A} (hR : expReward M a' < expReward M a)
     (hW : welfare M a' ≤ welfare M a) :
     welfare M a - welfare M a' ≤ (1 - indiffShare M a' a) * expReward M a := by
-  sorry
+  have hD : 0 < expReward M a - expReward M a' := sub_pos.2 hR
+  have hα : indiffShare M a' a * (expReward M a - expReward M a') = M.cost a - M.cost a' :=
+    div_mul_cancel₀ _ hD.ne'
+  have hα1 : indiffShare M a' a ≤ 1 := by
+    rw [indiffShare, div_le_one hD]; unfold welfare at hW; linarith
+  have h := mul_nonneg (sub_nonneg.2 hα1) (M.payment_nonneg hM.1 a')
+  rw [← expReward] at h
+  unfold welfare
+  nlinarith
 
 end
 

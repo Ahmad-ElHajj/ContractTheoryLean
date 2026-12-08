@@ -34,7 +34,20 @@ theorem example4 (M : Model A O) (F₀ F₁ : StdSimplex ℝ O)
     (hθ : ∀ a, θ a ∈ Set.Icc (0 : ℝ) 1)
     (hlaw : ∀ a o, (M.law a).weights o = (1 - θ a) * F₀.weights o + θ a * F₁.weights o)
     (hc : ∀ a a', M.cost a < M.cost a' → θ a < θ a') : MLRP M := by
-  sorry
+  -- `hθ` is not needed: the identity `key` below holds for every real `θ`.
+  intro a a' hcost j j' hjj'
+  have hs := hc a a' hcost
+  have hm := hF j j' hjj'
+  rw [hlaw a, hlaw a, hlaw a', hlaw a']
+  have key : ((1 - θ a') * F₀.weights j + θ a' * F₁.weights j) *
+        ((1 - θ a) * F₀.weights j' + θ a * F₁.weights j') -
+      ((1 - θ a') * F₀.weights j' + θ a' * F₁.weights j') *
+        ((1 - θ a) * F₀.weights j + θ a * F₁.weights j) =
+      (θ a - θ a') * (F₀.weights j * F₁.weights j' - F₀.weights j' * F₁.weights j) := by
+    ring
+  have : (θ a - θ a') * (F₀.weights j * F₁.weights j' - F₀.weights j' * F₁.weights j) ≤ 0 :=
+    mul_nonpos_of_nonpos_of_nonneg (by linarith) (by linarith)
+  linarith
 
 end
 

@@ -31,7 +31,7 @@ principal gets `(1 − α) R_a`. -/
 theorem observation1 (α : ℝ) (a : A) :
     M.agentUtility (linearWage M α) a = α * expReward M a - M.cost a ∧
       M.profit (linearWage M α) a = (1 - α) * expReward M a := by
-  sorry
+  exact ⟨agentUtility_linearWage α a, profit_linearWage α a⟩
 
 end
 
