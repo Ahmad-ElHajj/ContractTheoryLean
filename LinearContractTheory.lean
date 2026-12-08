@@ -16,6 +16,7 @@ public import Domains.Economics.ImplementableAction
 public import Domains.Economics.MinimumAgencyPayment
 public import Domains.Economics.BinaryContracts
 public import LinearContractTheory.Definition
+public import LinearContractTheory.Prelims
 public import LinearContractTheory.Results.Proposition1
 public import LinearContractTheory.Results.NoRejection
 public import LinearContractTheory.Results.OptimalContract
