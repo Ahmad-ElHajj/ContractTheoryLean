@@ -6,6 +6,8 @@ Authors: Ahmad El Hajj
 module
 
 public import LinearContractTheory.Definition
+public import LinearContractTheory.Prelims
+public import LinearContractTheory.Results.Corollary1
 
 /-!
 # DRT Lemma 5: OPT is at most the top linearly implementable welfare (§5.1)
@@ -30,7 +32,15 @@ variable [Fintype A] [Fintype O] (M : Model A O)
 `OPT ≤ R_N − c_N`. -/
 theorem lemma5 (hM : IsSetting M) {e : ℕ → A} (he : IsLinImplEnum M e) :
     (∀ a, welfare M a ≤ welfare M (e (N M - 1))) ∧ OPT M ≤ welfare M (e (N M - 1)) := by
-  sorry
+  have hN := N_pos hM
+  have hlast : N M - 1 < N M := by omega
+  -- By Corollary 1, `a(1) = a_N`: the linear contract with `α = 1` implements `e (N − 1)`.
+  have h1 : Implements M (linearWage M 1) (e (N M - 1)) :=
+    ((corollary1 M hM he hlast ⟨zero_le_one, le_rfl⟩).2 (by omega)).2
+      (minShare_mem_Icc (he.mem_linImpl hlast)).2
+  -- At `α = 1` the agent's utility is the welfare, so `a_N` maximizes welfare.
+  have hW : ∀ a, welfare M a ≤ welfare M (e (N M - 1)) := (implements_linearWage_one_iff.1 h1).1
+  exact ⟨hW, OPT_le_of_welfare_le hM.hasZeroCostAction hW⟩
 
 end
 
