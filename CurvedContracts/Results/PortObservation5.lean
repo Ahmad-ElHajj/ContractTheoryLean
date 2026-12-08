@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Prelims.Reduction
 
 /-!
 # Port of DRT Observation 5
@@ -38,6 +39,7 @@ def port_observation5 : Prop :=
       payoff M (affineCurvedWage M α₀ α₁ lam) ≤ payoff M (curvedWage M α₁ lam)
 
 theorem port_observation5_verdict : port_observation5 := by
-  sorry
+  intro A O _ _ M hM α₀ α₁ h₀ h₁ lam
+  exact payoff_const_add_le hM.hasZeroCostAction (limitedLiability_curvedWage M lam h₁ hM.1) h₀
 
 end CurvedContracts

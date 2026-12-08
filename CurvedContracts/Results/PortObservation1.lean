@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Prelims.Reduction
 
 /-!
 # Port of DRT Observation 1
@@ -37,7 +38,7 @@ def port_observation1 : Prop :=
     M.agentUtility (curvedWage M α lam) a = α * expTransfer M lam a - M.cost a ∧
       M.profit (curvedWage M α lam) a = expReward M a - α * expTransfer M lam a
 
-theorem port_observation1_verdict : port_observation1 := by
-  sorry
+theorem port_observation1_verdict : port_observation1 := fun M lam α a =>
+  ⟨agentUtility_curvedWage M α lam a, profit_curvedWage M α lam a⟩
 
 end CurvedContracts

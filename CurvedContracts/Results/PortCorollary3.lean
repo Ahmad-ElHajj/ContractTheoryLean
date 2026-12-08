@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Prelims.Reduction
 
 /-!
 # Port of DRT Corollary 3
@@ -38,6 +39,7 @@ def port_corollary3 : Prop :=
       minShareCurved M lam (e i) = chainShareCurved M lam e i
 
 theorem port_corollary3_verdict : port_corollary3 := by
-  sorry
+  intro A O _ _ M hM lam e he i hi
+  exact minShareCurved_eq_chainShareCurved hM he hi
 
 end CurvedContracts

@@ -6,6 +6,8 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Prelims.Reduction
+public import LinearContractTheory.Results.LinImplEnum
 
 /-!
 # Port of DRT §3, the enumeration of `I_N`
@@ -37,6 +39,12 @@ def port_exists_linImplEnum : Prop :=
     ∀ lam : ℝ, ∃ e : ℕ → A, IsCurvedImplEnum M lam e
 
 theorem port_exists_linImplEnum_verdict : port_exists_linImplEnum := by
-  sorry
+  intro A O _ _ M hM lam
+  obtain ⟨z, -⟩ := hM.hasZeroCostAction
+  have : Nonempty A := ⟨z⟩
+  refine LinImplEnum.exists_strictMonoOn_enum (Set.toFinite _) ?_
+  rintro a ⟨α, -, ha⟩ b ⟨β, -, hb⟩ hab
+  exact hM.noDominatedActions.cost_injective
+    (cost_eq_of_bestResponse_curvedWage ha.1.1 hb.1.1 hab)
 
 end CurvedContracts

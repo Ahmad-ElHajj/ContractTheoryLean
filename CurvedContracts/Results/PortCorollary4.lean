@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Prelims.Reduction
 
 /-!
 # Port of DRT Corollary 4
@@ -115,7 +116,12 @@ def port_corollary4_a : Prop :=
         payoff M (curvedWage M α lam) = payoff M' (curvedWage M' α lam)
 
 theorem port_corollary4_a_verdict : port_corollary4_a := by
-  sorry
+  intro A O A' O' _ _ _ _ M M' _ _ b hR hc lam hΦ α _
+  have hc' : ∀ a, M.cost a = M'.cost (b a) := fun a => (hc a).symm
+  have hR' : ∀ a, expReward M a = expReward M' (b a) := fun a => (hR a).symm
+  have hp : ∀ a, M.payment (curvedWage M α lam) a = M'.payment (curvedWage M' α lam) (b a) :=
+    fun a => by rw [payment_curvedWage, payment_curvedWage, hΦ]
+  exact ⟨implements_congr_equiv b hc' hR' hp, payoff_congr_equiv b hc' hR' hp⟩
 
 -- EXPECTED FALSE: witness C4 (PORTING §4) at `λ = ln 2`, `α = ln 2/5`: both settings have
 -- `R = (0, 2)` and the same costs, but `M` implements action 0 and `M′` action 1. (DRT: "This

@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Prelims.Reduction
 
 /-!
 # Port of DRT Corollary 5
@@ -40,7 +41,17 @@ def port_corollary5_a : Prop :=
         S.worstCase (S.curvedContract α lam)
 
 theorem port_corollary5_a_verdict : port_corollary5_a := by
-  sorry
+  -- Take `α = α₁`; for each compatible `G`, Obs 5 (`payoff_const_add_le`) on `S.toModel G`.
+  intro A O _ _ S lam hS α₀ α₁ h₀ h₁
+  refine ⟨α₁, h₁, (S.isGLB_worstCase hS (S.curvedContract α₁ lam)).2 ?_⟩
+  rintro _ ⟨G, hG, rfl⟩
+  have hset := AmbiguousSetting.isSetting_toModel hS hG
+  calc S.worstCase (S.affineCurvedContract α₀ α₁ lam)
+      ≤ payoff (S.toModel G) (S.affineCurvedContract α₀ α₁ lam) :=
+        (S.isGLB_worstCase hS _).1 ⟨G, hG, rfl⟩
+    _ ≤ payoff (S.toModel G) (S.curvedContract α₁ lam) :=
+        payoff_const_add_le hset.hasZeroCostAction
+          (limitedLiability_curvedWage (S.toModel G) lam h₁ hset.1) h₀
 
 /-- **Port of DRT Cor 5 (reading B).** (PORTING #21(B).) The principal knows `R_a` and
 `T_a = Φ_a(λ)`: every affine-curved contract with `α₀, α₁ ≥ 0` has a curved contract `(α, λ)`,
@@ -53,6 +64,16 @@ def port_corollary5_b : Prop :=
         S.worstCaseAt lam T (S.curvedContract α lam)
 
 theorem port_corollary5_b_verdict : port_corollary5_b := by
-  sorry
+  -- As reading A, over the `F` compatible with `S` and `T` (`isGLB_worstCaseAt`).
+  intro A O _ _ S lam T hS α₀ α₁ h₀ h₁
+  refine ⟨α₁, h₁, (isGLB_worstCaseAt hS (S.curvedContract α₁ lam)).2 ?_⟩
+  rintro _ ⟨G, hG, rfl⟩
+  have hset := AmbiguousSetting.isSetting_toModel hS.1 hG.1
+  calc S.worstCaseAt lam T (S.affineCurvedContract α₀ α₁ lam)
+      ≤ payoff (S.toModel G) (S.affineCurvedContract α₀ α₁ lam) :=
+        (isGLB_worstCaseAt hS _).1 ⟨G, hG, rfl⟩
+    _ ≤ payoff (S.toModel G) (S.curvedContract α₁ lam) :=
+        payoff_const_add_le hset.hasZeroCostAction
+          (limitedLiability_curvedWage (S.toModel G) lam h₁ hset.1) h₀
 
 end CurvedContracts
