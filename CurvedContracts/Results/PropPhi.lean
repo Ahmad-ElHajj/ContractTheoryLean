@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Prelims.Phi
 
 /-!
 # main.tex Prop 2: properties of `φ_λ` (§2)
@@ -42,7 +43,7 @@ def prop_phi_a : Prop :=
   ∀ lam y : ℝ, 0 ≤ y → curvedTransform lam y = ∫ s in (0 : ℝ)..y, Real.exp (lam * s)
 
 theorem prop_phi_a_verdict : prop_phi_a := by
-  sorry
+  exact fun lam y _ => curvedTransform_eq_integral lam y
 
 /-- **main.tex Prop 2(b) (normalisation and monotonicity).** `φ_λ(0) = 0`, `φ_λ'(0) = 1`, and
 `φ_λ'(y) = e^{λy} > 0` for `y ≥ 0`. -/
@@ -52,7 +53,8 @@ def prop_phi_b : Prop :=
       HasDerivAt (curvedTransform lam) (Real.exp (lam * y)) y ∧ 0 < Real.exp (lam * y)
 
 theorem prop_phi_b_verdict : prop_phi_b := by
-  sorry
+  exact fun lam => ⟨curvedTransform_zero_right lam, hasDerivAt_curvedTransform_zero lam,
+    fun y _ => ⟨hasDerivAt_curvedTransform lam y, Real.exp_pos _⟩⟩
 
 /-- **main.tex Prop 2(b), consequences.** "Hence every curved contract is non-negative (limited
 liability holds automatically), pays `0` at reward `0`, and is a strictly monotone contract when
@@ -65,7 +67,10 @@ def prop_phi_b_contract : Prop :=
       (0 < α → ∀ j j', M.reward j < M.reward j' → curvedWage M α lam j < curvedWage M α lam j')
 
 theorem prop_phi_b_contract_verdict : prop_phi_b_contract := by
-  sorry
+  intro A O _ _ M hM α lam hα
+  refine ⟨fun j => mul_nonneg hα (curvedTransform_nonneg (hM.1 j)), fun j hj => ?_,
+    fun hα' j j' hjj' => mul_lt_mul_of_pos_left (strictMono_curvedTransform lam hjj') hα'⟩
+  simp [curvedWage, hj, curvedTransform_zero_right]
 
 /-- **main.tex Prop 2(c) (curvature).** For `y ≥ 0`, `φ_λ''(y) = λ e^{λy}`; `φ_λ` is convex (on
 `[0, ∞)`) iff `λ ≥ 0` and concave iff `λ ≤ 0`; `φ_λ''/φ_λ' ≡ λ`; and the functions `α φ_λ` are
@@ -86,7 +91,9 @@ def prop_phi_c : Prop :=
         ∃ α : ℝ, t = fun y => α * curvedTransform lam y
 
 theorem prop_phi_c_verdict : prop_phi_c := by
-  sorry
+  exact fun lam => ⟨fun y _ => hasDerivAt_deriv_curvedTransform lam y,
+    convexOn_Ici_curvedTransform_iff lam, concaveOn_Ici_curvedTransform_iff lam,
+    fun y _ => deriv_deriv_div_deriv_curvedTransform lam y, ode_iff_eq_mul_curvedTransform lam⟩
 
 /-- **main.tex Prop 2(d) (monotone and convex in `λ`).** For `y > 0`,
 `∂^k_λ φ_λ(y) = ∫_0^y s^k e^{λs} ds > 0` for every `k ≥ 0`; so `λ ↦ φ_λ(y)` is strictly
@@ -103,7 +110,10 @@ def prop_phi_d : Prop :=
     Tendsto (fun l => curvedTransform l y) atTop atTop
 
 theorem prop_phi_d_verdict : prop_phi_d := by
-  sorry
+  exact fun y hy => ⟨fun k lam => ⟨congrFun (iteratedDeriv_curvedTransform_lam k y) lam,
+    iteratedDeriv_curvedTransform_lam_pos k hy lam⟩, strictMono_curvedTransform_lam hy,
+    convexOn_curvedTransform_lam hy.le, tendsto_curvedTransform_atBot hy,
+    tendsto_curvedTransform_atTop hy⟩
 
 /-- **main.tex Prop 2(e) (cap).** For `λ < 0` and `y ≥ 0`, `φ_λ(y) < 1/|λ|`: a concave curved
 contract never pays more than `α/|λ|`. -/
@@ -112,7 +122,8 @@ def prop_phi_e : Prop :=
     curvedTransform lam y < 1 / |lam| ∧ ∀ α : ℝ, 0 ≤ α → α * curvedTransform lam y ≤ α / |lam|
 
 theorem prop_phi_e_verdict : prop_phi_e := by
-  sorry
+  exact fun lam y hl _ => ⟨curvedTransform_lt_inv_abs hl y, fun α hα => by
+    rw [← mul_one_div]; exact mul_le_mul_of_nonneg_left (curvedTransform_lt_inv_abs hl y).le hα⟩
 
 /-- **main.tex Prop 2(f) (translation).** `φ_λ(y + s) = φ_λ(s) + e^{λs} φ_λ(y)` (for `y ≥ 0`;
 main.tex puts no condition on `s`). -/
@@ -121,14 +132,14 @@ def prop_phi_f : Prop :=
     curvedTransform lam (y + s) = curvedTransform lam s + Real.exp (lam * s) * curvedTransform lam y
 
 theorem prop_phi_f_verdict : prop_phi_f := by
-  sorry
+  exact fun lam y s _ => curvedTransform_add lam y s
 
 /-- **main.tex Prop 2(g) (scaling).** `φ_λ(k y) = k φ_{kλ}(y)` for `k > 0` (and `y ≥ 0`). -/
 def prop_phi_g : Prop :=
   ∀ lam y k : ℝ, 0 ≤ y → 0 < k → curvedTransform lam (k * y) = k * curvedTransform (k * lam) y
 
 theorem prop_phi_g_verdict : prop_phi_g := by
-  sorry
+  exact fun lam y _ _ hk => curvedTransform_mul lam y hk.ne'
 
 /-- **main.tex Prop 2(h) (total positivity).** For `0 < y < y'`, the ratio `φ_λ(y)/φ_λ(y')` is
 strictly decreasing in `λ`, with limit `1` as `λ → −∞`, value `y/y'` at `λ = 0`, and limit `0` as
@@ -141,6 +152,8 @@ def prop_phi_h : Prop :=
     Tendsto (fun l => curvedTransform l y / curvedTransform l y') atTop (𝓝 0)
 
 theorem prop_phi_h_verdict : prop_phi_h := by
-  sorry
+  exact fun y y' hy hyy' => ⟨strictAnti_curvedTransform_ratio hy hyy',
+    tendsto_curvedTransform_ratio_atBot hy hyy', curvedTransform_ratio_zero y y',
+    tendsto_curvedTransform_ratio_atTop hy hyy'⟩
 
 end CurvedContracts

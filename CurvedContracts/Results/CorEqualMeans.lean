@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import LinearContractTheory.Prelims
 
 /-!
 # main.tex Cor 21: equal means (§5)
@@ -32,6 +33,38 @@ open LinearContractTheory
 open Filter Topology Asymptotics
 
 namespace CurvedContracts
+
+namespace CorEqualMeans
+
+/-! ### Helpers for the refutation of `cor_equal_means`
+
+Ported from auditor B (`blueprint/curved/audit/lean/B_Refute1.lean`). -/
+
+/-- Two actions with the same (point-mass, reward-`0`) law and costs `0 < 1`. -/
+noncomputable def twinModel : Model (Fin 2) Unit where
+  law _ := StdSimplex.single ()
+  cost := ![0, 1]
+  cost_nonneg i := by fin_cases i <;> simp
+  reward _ := 0
+
+theorem twin_payment (a : Fin 2) (t : Unit → ℝ) : twinModel.payment t a = t () :=
+  payment_eq_of_law_eq_single rfl t
+
+theorem twin_expReward (a : Fin 2) : expReward twinModel a = 0 := twin_payment a _
+
+theorem twin_weak : IsWeakSetting twinModel := by
+  refine ⟨fun _ => le_rfl, ⟨0, fun a' => ?_, fun y hy => ?_⟩, ⟨0, rfl⟩⟩
+  · rw [twin_expReward, twin_expReward]
+    fin_cases a' <;> simp [twinModel]
+  · have := hy 0
+    rw [twin_expReward, twin_expReward] at this
+    by_contra hne
+    have hy1 : y = 1 := by fin_cases y <;> simp_all
+    subst hy1
+    simp [twinModel] at this
+    linarith
+
+end CorEqualMeans
 
 -- SUSPECT (the mean-preserving-spread conjuncts only): false when `i` and `k` have the same
 -- reward distribution (a trivial spread, allowed by the convex order): then `Φ_i ≡ Φ_k`, so
@@ -67,8 +100,18 @@ def cor_equal_means : Prop :=
       (IsMeanPreservingSpread M k i → ∀ lam : ℝ, lam < 0 →
         expTransfer M lam k < expTransfer M lam i)
 
-theorem cor_equal_means_verdict : cor_equal_means := by
-  sorry
+theorem cor_equal_means_verdict : ¬ cor_equal_means := by
+  -- Witness (auditor B): two actions with identical laws (reward `0` surely) and costs `0 < 1`,
+  -- `i = 1`, `k = 0`. The trivial spread `IsMeanPreservingSpread M 1 0` holds, but
+  -- `Φ_1 ≡ Φ_0`, so the sixth conjunct fails at `λ = 1`.
+  intro h
+  have h1 := h CorEqualMeans.twinModel CorEqualMeans.twin_weak 1 0
+    (by rw [CorEqualMeans.twin_expReward, CorEqualMeans.twin_expReward])
+    (by simp [CorEqualMeans.twinModel])
+  have hmps : IsMeanPreservingSpread CorEqualMeans.twinModel 1 0 := fun f _ => by
+    simp [CorEqualMeans.twin_payment]
+  have h2 := h1.2.2.2.2.2.1 hmps 1 one_pos
+  simp [expTransfer, CorEqualMeans.twin_payment] at h2
 
 /-- **Companion (repaired variant) of `cor_equal_means`; not in main.tex.** As `cor_equal_means`
 (weak setting kept), with `RewardLawsDiffer M i k` added to the first spread conjunct and

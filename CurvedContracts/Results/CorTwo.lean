@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import LinearContractTheory.Prelims
 
 /-!
 # main.tex Cor 28: two actions with MLRP (§6)
@@ -32,6 +33,232 @@ open LinearContractTheory
 open Filter Topology Asymptotics
 
 namespace CurvedContracts
+
+namespace CorTwo
+
+/-! ### Helpers for the refutation of `cor_two`: the tie witness
+
+`m = 2` (outcomes `Fin 3`), rewards `x = (0, 1, 2)`, `F_1 = (1/2, 1/4, 1/4)` (index `0`, cost `0`),
+`F_2 = (1/4, 1/4, 1/2)` (index `1`, cost `1/4`); `blueprint/curved/CorTwo.md` and the docstring of
+`cor_two_value`. Then `R = (3/4, 5/4)`, and `R_1 = R_2 − c_2/(1 − F_{1m}/F_{2m}) = 3/4`: the
+bonus contract `(0, 0, 1)` implements action 2 optimally, `OPT = 3/4`, but the curved contract
+`α = 0` (which implements action 1) also attains `CUR = OPT = 3/4`. -/
+
+/-- `F_1 = (1/2, 1/4, 1/4)`. -/
+noncomputable def tieLaw0 : StdSimplex ℝ (Fin 3) :=
+  simplexOfFun ![1/2, 1/4, 1/4] (fun j => by fin_cases j <;> norm_num)
+    (by simp only [Fin.sum_univ_three]; norm_num)
+
+/-- `F_2 = (1/4, 1/4, 1/2)`. -/
+noncomputable def tieLaw1 : StdSimplex ℝ (Fin 3) :=
+  simplexOfFun ![1/4, 1/4, 1/2] (fun j => by fin_cases j <;> norm_num)
+    (by simp only [Fin.sum_univ_three]; norm_num)
+
+/-- The tie witness: two actions, `x = (0, 1, 2)`, laws `F_1`, `F_2`, costs `(0, 1/4)`. -/
+noncomputable def tieModel : Model (Fin 2) (Fin 3) where
+  law := ![tieLaw0, tieLaw1]
+  cost := ![0, 1/4]
+  cost_nonneg i := by fin_cases i <;> norm_num
+  reward := ![0, 1, 2]
+
+theorem tieModel_reward : tieModel.reward = ![0, 1, 2] := rfl
+theorem tieModel_cost : tieModel.cost = ![0, 1/4] := rfl
+
+theorem tieModel_weights0 (j : Fin 3) : (tieModel.law 0).weights j = ![1/2, 1/4, 1/4] j := by
+  change tieLaw0.weights j = _
+  rw [tieLaw0, simplexOfFun_weights]
+
+theorem tieModel_weights1 (j : Fin 3) : (tieModel.law 1).weights j = ![1/4, 1/4, 1/2] j := by
+  change tieLaw1.weights j = _
+  rw [tieLaw1, simplexOfFun_weights]
+
+theorem fin_two_cases (a : Fin 2) : a = 0 ∨ a = 1 := by
+  fin_cases a <;> simp
+
+theorem tieModel_payment0 (t : Fin 3 → ℝ) :
+    tieModel.payment t 0 = 1/2 * t 0 + 1/4 * t 1 + 1/4 * t 2 := by
+  change expectedUtility t tieLaw0 = _
+  rw [tieLaw0, expectedUtility_simplexOfFun, Fin.sum_univ_three]
+  simp
+
+theorem tieModel_payment1 (t : Fin 3 → ℝ) :
+    tieModel.payment t 1 = 1/4 * t 0 + 1/4 * t 1 + 1/2 * t 2 := by
+  change expectedUtility t tieLaw1 = _
+  rw [tieLaw1, expectedUtility_simplexOfFun, Fin.sum_univ_three]
+  simp
+
+theorem tieModel_expReward0 : expReward tieModel 0 = 3/4 := by
+  rw [expReward, tieModel_payment0, tieModel_reward]; norm_num
+
+theorem tieModel_expReward1 : expReward tieModel 1 = 5/4 := by
+  rw [expReward, tieModel_payment1, tieModel_reward]; norm_num
+
+theorem tieModel_expReward (a : Fin 2) : expReward tieModel a = ![3/4, 5/4] a := by
+  fin_cases a
+  · exact tieModel_expReward0
+  · exact tieModel_expReward1
+
+theorem tieModel_setting : IsSetting tieModel := by
+  refine ⟨fun j => by fin_cases j <;> norm_num [tieModel_reward],
+    ⟨fun a b h => ?_, fun a b h => ?_⟩, ⟨1, fun a => ?_, fun a ha => ?_⟩, ⟨0, rfl⟩⟩
+  · simp only [tieModel_expReward] at h
+    fin_cases a <;> fin_cases b <;> first | rfl | norm_num at h
+  · simp only [tieModel_expReward] at h
+    revert h
+    fin_cases a <;> fin_cases b <;> norm_num [tieModel_cost]
+  · simp only [tieModel_expReward, tieModel_cost]
+    fin_cases a <;> norm_num
+  · have := ha 1
+    simp only [tieModel_expReward, tieModel_cost] at this
+    fin_cases a <;> first | rfl | norm_num at this
+
+theorem tieModel_strictMono : StrictMono tieModel.reward := by
+  rw [Fin.strictMono_iff_lt_succ]
+  intro i
+  fin_cases i <;> norm_num [tieModel_reward]
+
+/-- TP₂ from index-ordered MLR (one direction of `DefinitionTests.isTP2_iff`, copied). -/
+theorem isTP2_of_likelihoodRatioMonotone {A O : Type*} [LinearOrder A] [LinearOrder O]
+    (M : Model A O)
+    (h : ∀ a a' : A, a < a' → LikelihoodRatioMonotone (M.law a').weights (M.law a).weights) :
+    IsTP2 M := by
+  intro r s
+  have hr : r 0 < r 1 := r.strictMono (by decide)
+  have hs : s 0 < s 1 := s.strictMono (by decide)
+  have := h _ _ hr (s 0) (s 1) hs
+  simp only [Matrix.det_fin_two, Matrix.submatrix_apply, lawMatrix]
+  linarith
+
+theorem tieModel_isTP2 : IsTP2 tieModel := by
+  refine isTP2_of_likelihoodRatioMonotone _ fun a a' haa' j j' hjj' => ?_
+  revert haa' hjj'
+  fin_cases a <;> fin_cases a' <;> fin_cases j <;> fin_cases j' <;>
+    simp [tieModel_weights0, tieModel_weights1] <;> norm_num
+
+/-- The likelihood ratio `F_{1j}/F_{2j}` is not constant on the positive rewards (`j = 1, 2`). -/
+theorem tieModel_not_constant_ratio :
+    ¬ (∀ j j' : Fin 3, 0 < tieModel.reward j → 0 < tieModel.reward j' →
+      (tieModel.law 0).weights j * (tieModel.law 1).weights j' =
+        (tieModel.law 0).weights j' * (tieModel.law 1).weights j) := by
+  intro hc
+  have := hc 1 2 (by norm_num [tieModel_reward]) (by norm_num [tieModel_reward])
+  simp only [tieModel_weights0, tieModel_weights1] at this
+  norm_num at this
+
+/-- Every limited-liability contract has payoff at most `3/4`. -/
+theorem payoff_le_of_limitedLiability {t : Fin 3 → ℝ} (ht : Model.LimitedLiability t) :
+    payoff tieModel t ≤ 3/4 := by
+  refine Real.sSup_le ?_ (by norm_num)
+  rintro _ ⟨a, ha, rfl⟩
+  have h0 := ht 0
+  have h1 := ht 1
+  obtain rfl | rfl := fin_two_cases a
+  · -- action 1 (index 0): the payment is nonnegative
+    have hp := tieModel.payment_nonneg ht 0
+    show tieModel.payment tieModel.reward 0 - tieModel.payment t 0 ≤ 3/4
+    have hR := tieModel_expReward0
+    rw [expReward] at hR
+    linarith
+  · -- action 2 (index 1): IC against action 1 forces `t_2 ≥ 1 + t_0`
+    have hbr := ha.1.1 0
+    simp only [Model.agentUtility, tieModel_payment0, tieModel_payment1, tieModel_cost] at hbr
+    show tieModel.payment tieModel.reward 1 - tieModel.payment t 1 ≤ 3/4
+    have hR := tieModel_expReward1
+    rw [expReward] at hR
+    rw [hR, tieModel_payment1]
+    norm_num at hbr
+    linarith
+
+/-- The bonus contract `(0, 0, 1)`: the agent ties (`1/4`, `1/4`), and the principal prefers
+action 2 (profit `3/4` against `1/2`). -/
+theorem implements_bonus : Implements tieModel ![0, 0, 1] 1 := by
+  have u0 : tieModel.agentUtility ![0, 0, 1] 0 = 1/4 := by
+    rw [Model.agentUtility, tieModel_payment0, tieModel_cost]; norm_num
+  have u1 : tieModel.agentUtility ![0, 0, 1] 1 = 1/4 := by
+    rw [Model.agentUtility, tieModel_payment1, tieModel_cost]; norm_num
+  have p0 : tieModel.profit ![0, 0, 1] 0 = 1/2 := by
+    have := tieModel_expReward0
+    rw [expReward] at this
+    rw [Model.profit, this, tieModel_payment0]; norm_num
+  have p1 : tieModel.profit ![0, 0, 1] 1 = 3/4 := by
+    have := tieModel_expReward1
+    rw [expReward] at this
+    rw [Model.profit, this, tieModel_payment1]; norm_num
+  refine ⟨⟨fun j => ?_, fun j _ => ?_⟩, ?_⟩
+  · obtain rfl | rfl := fin_two_cases j
+    · rw [u0, u1]
+    · exact le_rfl
+  · obtain rfl | rfl := fin_two_cases j
+    · rw [p0, p1]; norm_num
+    · exact le_rfl
+  · show (0 : ℝ) ≤ _
+    rw [u1]; norm_num
+
+theorem payoff_bonus : payoff tieModel ![0, 0, 1] = 3/4 := by
+  rw [payoff_eq implements_bonus, Model.profit, tieModel_payment1, tieModel_payment1,
+    tieModel_reward]
+  norm_num
+
+theorem limitedLiability_bonus : Model.LimitedLiability (![0, 0, 1] : Fin 3 → ℝ) := by
+  intro j; fin_cases j <;> norm_num
+
+theorem OPT_tieModel : OPT tieModel = 3/4 :=
+  le_antisymm (isLUB_OPT.2 (by rintro _ ⟨t, ht, rfl⟩; exact payoff_le_of_limitedLiability ht))
+    (payoff_bonus ▸ payoff_le_OPT limitedLiability_bonus)
+
+/-- Some optimal contract implements action 2 (index `1`). -/
+theorem isOptimalContract_bonus : IsOptimalContract tieModel ![0, 0, 1] :=
+  ⟨limitedLiability_bonus, by rw [payoff_bonus, OPT_tieModel]⟩
+
+theorem curvedTransform_nonneg (lam : ℝ) {y : ℝ} (hy : 0 ≤ y) : 0 ≤ curvedTransform lam y := by
+  rcases lt_trichotomy lam 0 with h | h | h
+  · rw [show curvedTransform lam y = (Real.exp (lam * y) - 1) / lam by
+      simp [curvedTransform, h.ne]]
+    apply div_nonneg_of_nonpos _ h.le
+    have : Real.exp (lam * y) ≤ 1 :=
+      Real.exp_le_one_iff.2 (mul_nonpos_of_nonpos_of_nonneg h.le hy)
+    linarith
+  · subst h; simpa [curvedTransform] using hy
+  · rw [show curvedTransform lam y = (Real.exp (lam * y) - 1) / lam by
+      simp [curvedTransform, h.ne']]
+    apply div_nonneg _ h.le
+    have : 1 ≤ Real.exp (lam * y) := Real.one_le_exp (mul_nonneg h.le hy)
+    linarith
+
+/-- The curved contract `α = 0` (the zero contract) implements action 1 (index `0`), with payoff
+`R_1 = 3/4`. -/
+theorem payoff_curvedWage_zero (lam : ℝ) : payoff tieModel (curvedWage tieModel 0 lam) = 3/4 := by
+  have hw : curvedWage tieModel 0 lam = 0 := by funext j; simp [curvedWage]
+  have u0 : tieModel.agentUtility 0 0 = 0 := by
+    rw [Model.agentUtility, tieModel_payment0, tieModel_cost]; simp
+  have u1 : tieModel.agentUtility 0 1 = -1/4 := by
+    rw [Model.agentUtility, tieModel_payment1, tieModel_cost]; norm_num
+  have himp : Implements tieModel 0 0 := by
+    refine ⟨⟨fun j => ?_, fun j hj => ?_⟩, ?_⟩
+    · obtain rfl | rfl := fin_two_cases j
+      · exact le_rfl
+      · rw [u0, u1]; norm_num
+    · obtain rfl | rfl := fin_two_cases j
+      · exact le_rfl
+      · have := hj 0
+        rw [u0, u1] at this
+        norm_num at this
+    · show (0 : ℝ) ≤ _
+      rw [u0]
+  rw [hw, payoff_eq himp, Model.profit, tieModel_payment0, tieModel_payment0, tieModel_reward]
+  norm_num
+
+theorem CUR_tieModel : CUR tieModel = 3/4 := by
+  refine le_antisymm (csSup_le ⟨_, 0, 0, le_rfl, rfl⟩ ?_) (le_csSup ⟨3/4, ?_⟩ ⟨0, 0, le_rfl,
+    payoff_curvedWage_zero 0⟩)
+  · rintro _ ⟨α, lam, hα, rfl⟩
+    exact payoff_le_of_limitedLiability fun j =>
+      mul_nonneg hα (curvedTransform_nonneg lam (by fin_cases j <;> norm_num [tieModel_reward]))
+  · rintro _ ⟨α, lam, hα, rfl⟩
+    exact payoff_le_of_limitedLiability fun j =>
+      mul_nonneg hα (curvedTransform_nonneg lam (by fin_cases j <;> norm_num [tieModel_reward]))
+
+end CorTwo
 
 -- SUSPECT (the non-attainment conjunct only): false when implementing action 1 is also optimal
 -- (a tie `R_1 = R_2 − c_2/(1 − F_{1m}/F_{2m})`, compatible with a non-constant likelihood ratio):
@@ -66,8 +293,19 @@ def cor_two : Prop :=
           (¬ ∃ α lam : ℝ, 0 ≤ α ∧ payoff M (curvedWage M α lam) = CUR M) ∧
             Tendsto (fun lam => CURat M lam) atTop (𝓝 (CUR M))))
 
-theorem cor_two_verdict : cor_two := by
-  sorry
+theorem cor_two_verdict : ¬ cor_two := by
+  -- Witness (auditors B, D, E): the tie `R_1 = R_2 − c_2/(1 − F_{1m}/F_{2m}) = 3/4` with
+  -- `x = (0, 1, 2)`, `F_1 = (1/2, 1/4, 1/4)`, `F_2 = (1/4, 1/4, 1/2)`, `c = (0, 1/4)`. The
+  -- likelihood ratio is not constant and the bonus `(0, 0, 1)` optimally implements action 2,
+  -- but the curved contract `(α, λ) = (0, 0)` attains `CUR = 3/4`.
+  intro h
+  obtain ⟨-, -, -, -, -, hvi⟩ := h (m := 2) CorTwo.tieModel CorTwo.tieModel_setting
+    CorTwo.tieModel_strictMono CorTwo.tieModel_isTP2 rfl
+    (by norm_num [CorTwo.tieModel_cost])
+    (by rw [CorTwo.tieModel_weights1]; norm_num)
+  exact ((hvi CorTwo.tieModel_not_constant_ratio).2
+    ⟨![0, 0, 1], CorTwo.isOptimalContract_bonus, CorTwo.implements_bonus⟩).1
+    ⟨0, 0, le_rfl, by rw [CorTwo.payoff_curvedWage_zero, CorTwo.CUR_tieModel]⟩
 
 /-- **Companion (repaired variant) of `cor_two`; not in main.tex.** All of `cor_two` except its
 non-attainment conjunct: the formula for `U_2`, `U_2` non-decreasing, its limit as `λ → ∞`, the

@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import LinearContractTheory.Prelims
 
 /-!
 # main.tex Prop 13: what carries over at a fixed curvature (§4)
@@ -36,6 +37,41 @@ open LinearContractTheory
 open Filter Topology Asymptotics
 
 namespace CurvedContracts
+
+namespace PropCarry
+
+/-! ### Helpers for the refutation of `prop_carry_e` (strict reading)
+
+Ported from auditor B (`blueprint/curved/audit/lean/B_Refute2.lean`). -/
+
+/-- One action, one outcome, reward `0`, cost `0`. -/
+noncomputable def unitModel : Model Unit Unit where
+  law _ := StdSimplex.single ()
+  cost _ := 0
+  cost_nonneg _ := le_rfl
+  reward _ := 0
+
+theorem unitModel_setting : IsSetting unitModel := by
+  refine ⟨fun _ => le_rfl, ⟨fun _ _ _ => Subsingleton.elim _ _, fun a a' h => ?_⟩,
+    ⟨(), fun _ => le_rfl, fun _ _ => Subsingleton.elim _ _⟩, ⟨(), rfl⟩⟩
+  exact absurd h (by rw [Subsingleton.elim a a']; exact lt_irrefl _)
+
+theorem curvedTransform_zero_right (lam : ℝ) : curvedTransform lam 0 = 0 := by
+  by_cases h : lam = 0 <;> simp [curvedTransform, h]
+
+theorem unit_payment (t : Unit → ℝ) : unitModel.payment t () = t () :=
+  payment_eq_of_law_eq_single rfl t
+
+theorem unit_expTransfer (lam : ℝ) : expTransfer unitModel lam () = 0 := by
+  rw [expTransfer, unit_payment]; exact curvedTransform_zero_right lam
+
+theorem unit_expReward : expReward unitModel () = 0 := unit_payment _
+
+/-- The only action is a best response to every contract. -/
+theorem unit_br (w : Unit → ℝ) : unitModel.BestResponse w () := fun j => by
+  rw [Subsingleton.elim j ()]
+
+end PropCarry
 
 /-- **main.tex Prop 13(a) (envelope geometry).** For fixed `λ`, the agent's indirect utility
 `V_λ(α) = max_a (α Φ_a(λ) − c_a)` is convex, piecewise linear and non-decreasing in `α ≥ 0` (it is
@@ -135,8 +171,16 @@ def prop_carry_e : Prop :=
     ∃ a : A, lam ∈ curvatureSet M a ∧
       payoff M (curvedWage M (minCurvedShare M lam a) lam) = CURat M lam
 
-theorem prop_carry_e_verdict : prop_carry_e := by
-  sorry
+theorem prop_carry_e_verdict : ¬ prop_carry_e := by
+  -- Witness (auditor B): one action whose reward is `0` surely (`IsSetting` holds), `λ = 0`.
+  -- It is a best response for every `α ≥ 0`, and `U_P = R − αΦ ≡ 0` there, so it is not
+  -- strictly decreasing on `{0, 1}`.
+  intro h
+  have h1 := (h PropCarry.unitModel PropCarry.unitModel_setting 0).1 ()
+    ⟨0, le_rfl, PropCarry.unit_br _⟩
+  have := h1 ⟨le_rfl, PropCarry.unit_br _⟩ ⟨zero_le_one, PropCarry.unit_br _⟩ zero_lt_one
+  simp only [PropCarry.unit_expTransfer, PropCarry.unit_expReward, mul_zero, sub_zero] at this
+  exact lt_irrefl _ this
 
 /-- **Companion (repaired variant) of `prop_carry_e`; not in main.tex.** As `prop_carry_e` (strict
 reading), with the added hypothesis `0 < R_a` in the first conjunct. It excludes the degenerate

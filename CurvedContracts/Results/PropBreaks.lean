@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import LinearContractTheory.Prelims
 
 /-!
 # main.tex Prop 14: what breaks at a fixed curvature (§4)
@@ -39,6 +40,37 @@ open Filter Topology Asymptotics
 
 namespace CurvedContracts
 
+namespace PropBreaks
+
+/-! ### Helpers for the refutation of `prop_breaks_a`
+
+Ported from auditor B (`blueprint/curved/audit/lean/B_Refute1.lean`). -/
+
+/-- One action, one outcome, reward `0`, cost `0`. -/
+noncomputable def unitModel : Model Unit Unit where
+  law _ := StdSimplex.single ()
+  cost _ := 0
+  cost_nonneg _ := le_rfl
+  reward _ := 0
+
+theorem unitModel_setting : IsSetting unitModel := by
+  refine ⟨fun _ => le_rfl, ⟨fun _ _ _ => Subsingleton.elim _ _, fun a a' h => ?_⟩,
+    ⟨(), fun _ => le_rfl, fun _ _ => Subsingleton.elim _ _⟩, ⟨(), rfl⟩⟩
+  exact absurd h (by rw [Subsingleton.elim a a']; exact lt_irrefl _)
+
+theorem curvedTransform_zero_right (lam : ℝ) : curvedTransform lam 0 = 0 := by
+  by_cases h : lam = 0 <;> simp [curvedTransform, h]
+
+theorem unit_payment (t : Unit → ℝ) : unitModel.payment t () = t () :=
+  payment_eq_of_law_eq_single rfl t
+
+theorem unit_expTransfer (lam : ℝ) : expTransfer unitModel lam () = 0 := by
+  rw [expTransfer, unit_payment]; exact curvedTransform_zero_right lam
+
+theorem unit_expReward : expReward unitModel () = 0 := unit_payment _
+
+end PropBreaks
+
 -- SUSPECT: false for an action with `R_a = 0` (its reward is `0` surely; possible under
 -- `IsSetting`): then `Φ_a ≡ 0` and `U_P ≡ 0` is constant in `λ`. Prop 7 assumes `R_a > 0`; this
 -- claim does not.
@@ -48,8 +80,14 @@ def prop_breaks_a : Prop :=
   ∀ {A O : Type} [Fintype A] [Fintype O] (M : Model A O), IsSetting M →
     ∀ (a : A) (α : ℝ), 0 < α → StrictAnti (fun lam => expReward M a - α * expTransfer M lam a)
 
-theorem prop_breaks_a_verdict : prop_breaks_a := by
-  sorry
+theorem prop_breaks_a_verdict : ¬ prop_breaks_a := by
+  -- Witness (auditor B): one action whose reward is `0` surely (`IsSetting` holds), `α = 1`.
+  -- Then `R = 0` and `Φ ≡ 0`, so `U_P ≡ 0` is constant in `λ`.
+  intro h
+  have := h PropBreaks.unitModel PropBreaks.unitModel_setting () 1 one_pos
+    (show (0 : ℝ) < 1 from one_pos)
+  simp only [PropBreaks.unit_expTransfer, PropBreaks.unit_expReward] at this
+  exact lt_irrefl _ this
 
 /-- **Companion (repaired variant) of `prop_breaks_a`; not in main.tex.** As `prop_breaks_a`, with
 the added hypothesis `0 < R_a` (the one Prop 7 makes). It excludes the counterexample of auditors

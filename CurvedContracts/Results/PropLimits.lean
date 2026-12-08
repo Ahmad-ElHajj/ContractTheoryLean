@@ -35,6 +35,25 @@ open Filter Topology Asymptotics
 
 namespace CurvedContracts
 
+namespace PropLimits
+
+/-! ### Helpers for the refutations of `prop_limits_b` and `prop_limits_not_closed`
+
+Ported from auditor B (`blueprint/curved/audit/lean/B_Refute1.lean`). -/
+
+theorem curvedTransform_zero_right (lam : ℝ) : curvedTransform lam 0 = 0 := by
+  by_cases h : lam = 0 <;> simp [curvedTransform, h]
+
+/-- On one outcome with reward `0`, `x_max = 0`. -/
+theorem maxReward_unit_zero : maxReward (fun _ : Unit => (0 : ℝ)) = 0 := by
+  simp [maxReward]
+
+/-- On one outcome with reward `1`, `x_max = 1`. -/
+theorem maxReward_unit_one : maxReward (fun _ : Unit => (1 : ℝ)) = 1 := by
+  simp [maxReward]
+
+end PropLimits
+
 /-- **main.tex Prop 4(a) (limiting contracts).** For fixed `β ≥ 0`, as `λ → 0`,
 `t_j(β, λ) → β x_j` (the linear contract). -/
 def prop_limits_a : Prop :=
@@ -54,8 +73,14 @@ def prop_limits_b : Prop :=
     Tendsto (fun lam => (β * lam * Real.exp (-(lam * maxReward x))) * curvedTransform lam (x j))
       atTop (𝓝 (if x j = maxReward x then β else 0))
 
-theorem prop_limits_b_verdict : prop_limits_b := by
-  sorry
+theorem prop_limits_b_verdict : ¬ prop_limits_b := by
+  -- Witness (auditor B): one outcome, `x ≡ 0`, `β = 1`. Then `t ≡ 0`, but the claimed limit at
+  -- the top outcome is `β = 1`.
+  intro h
+  have h1 := h (O := Unit) (fun _ => 0) (fun _ => le_rfl) 1 zero_le_one ()
+  simp only [PropLimits.maxReward_unit_zero, PropLimits.curvedTransform_zero_right, mul_zero,
+    ite_true] at h1
+  exact absurd (tendsto_nhds_unique tendsto_const_nhds h1) (by norm_num)
 
 /-- **Companion (repaired variant) of `prop_limits_b`; not in main.tex.** As `prop_limits_b`, with
 the added hypothesis `0 < x_max` (some reward is positive). It excludes the counterexample of
@@ -91,8 +116,15 @@ def prop_limits_not_closed : Prop :=
     (fun j => if x j = maxReward x then β else 0) ∉ curvedContractSet x ∧
       (fun j => if 0 < x j then β else 0) ∉ curvedContractSet x
 
-theorem prop_limits_not_closed_verdict : prop_limits_not_closed := by
-  sorry
+theorem prop_limits_not_closed_verdict : ¬ prop_limits_not_closed := by
+  -- Witness (auditor B): one outcome with reward `1`, `β = 1`. The top-outcome bonus is the
+  -- constant `1 = 1 · φ_0(1)`, a linear (hence curved) contract.
+  intro h
+  have h1 := (h (O := Unit) (fun _ => 1) (fun _ => zero_le_one) 1 one_pos).1
+  apply h1
+  refine ⟨1, 0, zero_le_one, ?_⟩
+  funext j
+  simp [PropLimits.maxReward_unit_one, curvedTransform]
 
 /-- **Companion (repaired variant) of `prop_limits_not_closed`; not in main.tex.** The exact truth
 condition (auditors B and E, round 1, F2): for `β > 0` and a nonempty outcome type, neither limit

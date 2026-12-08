@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import LinearContractTheory.Prelims
 
 /-!
 # main.tex Prop 10: extreme curvatures (§3)
@@ -34,6 +35,48 @@ open Filter Topology Asymptotics
 
 namespace CurvedContracts
 
+namespace PropExtreme
+
+/-! ### Helpers for the refutation of `prop_extreme_top`
+
+Ported from auditor B (`blueprint/curved/audit/lean/B_Refute1.lean`). -/
+
+/-- One action, one outcome, reward `0`, cost `0`. -/
+noncomputable def unitModel : Model Unit Unit where
+  law _ := StdSimplex.single ()
+  cost _ := 0
+  cost_nonneg _ := le_rfl
+  reward _ := 0
+
+theorem unitModel_setting : IsSetting unitModel := by
+  refine ⟨fun _ => le_rfl, ⟨fun _ _ _ => Subsingleton.elim _ _, fun a a' h => ?_⟩,
+    ⟨(), fun _ => le_rfl, fun _ _ => Subsingleton.elim _ _⟩, ⟨(), rfl⟩⟩
+  exact absurd h (by rw [Subsingleton.elim a a']; exact lt_irrefl _)
+
+theorem curvedTransform_zero_right (lam : ℝ) : curvedTransform lam 0 = 0 := by
+  by_cases h : lam = 0 <;> simp [curvedTransform, h]
+
+theorem unit_payment (t : Unit → ℝ) : unitModel.payment t () = t () :=
+  payment_eq_of_law_eq_single rfl t
+
+theorem unit_expTransfer (lam : ℝ) : expTransfer unitModel lam () = 0 := by
+  rw [expTransfer, unit_payment]; exact curvedTransform_zero_right lam
+
+theorem unit_topReward : topReward unitModel () = 0 := by
+  unfold topReward
+  have hne : ({j | 0 < (unitModel.law ()).weights j} : Set Unit).Nonempty :=
+    ⟨(), by simp [unitModel]⟩
+  have : (unitModel.reward '' {j | 0 < (unitModel.law ()).weights j}) = {0} :=
+    hne.image_const 0
+  rw [this, csSup_singleton]
+
+theorem unit_topProb : topProb unitModel () = 1 := by
+  unfold topProb
+  rw [unit_topReward]
+  simp [unitModel]
+
+end PropExtreme
+
 -- SUSPECT: false for an action whose reward is `0` surely (`x̄_a = 0`, `p̄_a = 1`; possible under
 -- `IsSetting`, e.g. a zero-cost action with no reward): then `Φ_a ≡ 0`, while
 -- `p̄_a e^{λ x̄_a}/λ = 1/λ`, and `0 ∼ 1/λ` fails. True whenever `x̄_a > 0`.
@@ -44,8 +87,16 @@ def prop_extreme_top : Prop :=
     IsEquivalent atTop (fun l => expTransfer M l a)
       (fun l => topProb M a * Real.exp (l * topReward M a) / l)
 
-theorem prop_extreme_top_verdict : prop_extreme_top := by
-  sorry
+theorem prop_extreme_top_verdict : ¬ prop_extreme_top := by
+  -- Witness (auditor B): one action whose reward is `0` surely (`IsSetting` holds). Then
+  -- `Φ ≡ 0`, `x̄ = 0`, `p̄ = 1`, and `0 ∼ 1/λ` fails.
+  intro h
+  have h1 := h PropExtreme.unitModel PropExtreme.unitModel_setting ()
+  simp only [PropExtreme.unit_expTransfer, PropExtreme.unit_topProb, PropExtreme.unit_topReward,
+    mul_zero, Real.exp_zero, one_mul] at h1
+  have h2 := isEquivalent_zero_iff_eventually_zero.1 h1.symm
+  obtain ⟨l, hl⟩ := (h2.and (eventually_gt_atTop (0 : ℝ))).exists
+  exact one_div_ne_zero hl.2.ne' hl.1
 
 /-- **Companion (repaired variant) of `prop_extreme_top`; not in main.tex.** As
 `prop_extreme_top`, for the actions whose top reward is positive (`0 < x̄_a`). It excludes the

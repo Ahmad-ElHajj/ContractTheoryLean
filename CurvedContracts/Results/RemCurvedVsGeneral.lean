@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import LinearContractTheory.Prelims
 
 /-!
 # main.tex Remark 23: curved versus general implementability (§5)
@@ -31,6 +32,23 @@ open Filter Topology Asymptotics
 
 namespace CurvedContracts
 
+namespace RemCurvedVsGeneral
+
+/-! ### Helpers for the refutation of `rem_curved_vs_general`
+
+Ported from auditor B (`blueprint/curved/audit/lean/B_Refute1.lean`). -/
+
+/-- Remark 23's instance with `c_A = c_H = 1`. -/
+noncomputable def detModel : Model (Fin 3) (Fin 3) where
+  law i := StdSimplex.single i
+  cost := ![0, 1, 1]
+  cost_nonneg i := by fin_cases i <;> simp
+  reward := ![0, 1, 2]
+
+theorem detModel_isInstance : IsThreeActionDetInstance detModel 1 1 := ⟨rfl, fun _ => rfl, rfl⟩
+
+end RemCurvedVsGeneral
+
 -- SUSPECT: the equivalence with monotone implementability fails at `c_H = c_A`. Then the middle
 -- action is not curved-implementable (the constraint against `H` forces `α = 0`, and the one
 -- against the first action then fails since `c_A > 0`), but the monotone contract
@@ -52,8 +70,20 @@ def rem_curved_vs_general : Prop :=
     (MonotonelyImplementable M 1 ↔ cA < cH) ∧
     (0 ∈ curvatureSet M 1 → 2 * cA ≤ cH)
 
-theorem rem_curved_vs_general_verdict : rem_curved_vs_general := by
-  sorry
+theorem rem_curved_vs_general_verdict : ¬ rem_curved_vs_general := by
+  -- Witness (auditor B): the instance with `c_A = c_H = 1`. The monotone contract
+  -- `t = (0, 1, 1)` makes the middle action a best response (all three actions give the agent
+  -- `0`), but `c_A < c_H` fails.
+  intro h
+  have h1 := (h RemCurvedVsGeneral.detModel 1 1 RemCurvedVsGeneral.detModel_isInstance
+    one_pos).2.2.1
+  refine lt_irrefl (1 : ℝ) (h1.1 ⟨![0, 1, 1], fun o => by fin_cases o <;> simp, ?_, ?_⟩)
+  · intro a b hab
+    fin_cases a <;> fin_cases b <;> simp_all [Fin.le_def]
+  · intro j
+    simp only [Model.agentUtility,
+      payment_eq_of_law_eq_single (M := RemCurvedVsGeneral.detModel) rfl]
+    fin_cases j <;> simp [RemCurvedVsGeneral.detModel]
 
 /-- **Companion (repaired variant) of `rem_curved_vs_general`; not in main.tex.** As
 `rem_curved_vs_general`, with the added hypothesis `c_A ≠ c_H`. It excludes the tie identified by
