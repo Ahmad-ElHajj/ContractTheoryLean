@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Prelims.Reduction
 
 /-!
 # main.tex eq. (1): the sandwich `LIN ≤ CUR ≤ MON ≤ OPT ≤ W` (§1)
@@ -38,6 +39,8 @@ def sandwich : Prop :=
       ALG M ≤ CUR M ∧ CUR M ≤ MON M ∧ MON M ≤ OPT M ∧ OPT M ≤ maxWelfare M
 
 theorem sandwich_verdict : sandwich := by
-  sorry
+  intro A O _ _ _ M hM hmono
+  exact ⟨ALG_le_CUR M, CUR_le_MON M hM.1 hmono, MON_le_OPT M,
+    OPT_le_of_welfare_le hM.2.2.2 fun a => le_ciSup (Finite.bddAbove_range _) a⟩
 
 end CurvedContracts
