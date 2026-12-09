@@ -6,6 +6,8 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Prelims.Transfer
+public import CurvedContracts.Prelims.Reduction
 
 /-!
 # main.tex Prop 9: stochastic orders (§3)
@@ -43,8 +45,85 @@ def prop_orders_a : Prop :=
       ConvexOn ℝ Set.univ (fun l => expTransfer M l i - expTransfer M l k) ∧
       ConvexOn ℝ Set.univ (fun l => Real.log (expTransfer M l i - expTransfer M l k))
 
+namespace PropOrders
+
+variable {A O : Type*} [Fintype O] (M : Model A O)
+
+/-- `E_a[∫_0^{x} (s + t)² e^{λs} ds] = t² Φ_a^{(0)} + 2t Φ_a^{(1)} + Φ_a^{(2)}`. -/
+theorem payment_integral_sq_add (lam t : ℝ) (a : A) :
+    M.payment (fun j => ∫ s in (0 : ℝ)..M.reward j, (s + t) ^ 2 * Real.exp (lam * s)) a =
+      transferDeriv M 0 lam a * (t * t) + 2 * transferDeriv M 1 lam a * t +
+        transferDeriv M 2 lam a := by
+  have hj : ∀ j, ∫ s in (0 : ℝ)..M.reward j, (s + t) ^ 2 * Real.exp (lam * s) =
+      (t * t) * (∫ s in (0 : ℝ)..M.reward j, s ^ 0 * Real.exp (lam * s)) +
+      (2 * t) * (∫ s in (0 : ℝ)..M.reward j, s ^ 1 * Real.exp (lam * s)) +
+      ∫ s in (0 : ℝ)..M.reward j, s ^ 2 * Real.exp (lam * s) := by
+    intro j
+    have hi : ∀ k : ℕ, IntervalIntegrable (fun s : ℝ => s ^ k * Real.exp (lam * s))
+        MeasureTheory.volume 0 (M.reward j) := fun k =>
+      (by fun_prop : Continuous fun s : ℝ => s ^ k * Real.exp (lam * s)).intervalIntegrable _ _
+    rw [← intervalIntegral.integral_const_mul, ← intervalIntegral.integral_const_mul,
+      ← intervalIntegral.integral_add ((hi 0).const_mul _) ((hi 1).const_mul _),
+      ← intervalIntegral.integral_add (((hi 0).const_mul _).add ((hi 1).const_mul _)) (hi 2)]
+    exact intervalIntegral.integral_congr fun s _ => by ring
+  simp only [hj, transferDeriv, Model.payment, expectedUtility]
+  rw [Finset.sum_mul, Finset.mul_sum, Finset.sum_mul, ← Finset.sum_add_distrib,
+    ← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl fun j _ => by ring
+
+variable {M}
+
+/-- **Cauchy–Schwarz for the difference** under first-order dominance:
+`(D')² ≤ D D''` for `D = Φ_i − Φ_k`. -/
+theorem transferDeriv_sub_sq_le (hr : ∀ j, 0 ≤ M.reward j) {i k : A}
+    (hd : RewardDominates M i k) (lam : ℝ) :
+    (transferDeriv M 1 lam i - transferDeriv M 1 lam k) ^ 2 ≤
+      (transferDeriv M 0 lam i - transferDeriv M 0 lam k) *
+        (transferDeriv M 2 lam i - transferDeriv M 2 lam k) := by
+  refine sq_le_mul_of_quadratic_nonneg fun t => ?_
+  have h := payment_integral_mono_of_rewardDominates hr hd
+    (h := fun s => (s + t) ^ 2 * Real.exp (lam * s)) (by fun_prop)
+    (fun s _ => mul_nonneg (sq_nonneg _) (Real.exp_pos _).le)
+  rw [payment_integral_sq_add, payment_integral_sq_add] at h
+  linarith
+
+end PropOrders
+
 theorem prop_orders_a_verdict : prop_orders_a := by
-  sorry
+  intro A O _ _ M hM i k hd
+  have hr := hM.1
+  set D : ℝ → ℝ := fun l => expTransfer M l i - expTransfer M l k with hD
+  have hD0 : ∀ x, HasDerivAt D (transferDeriv M 1 x i - transferDeriv M 1 x k) x :=
+    fun x => (hasDerivAt_expTransfer M x i).sub (hasDerivAt_expTransfer M x k)
+  have hD1 : ∀ x, HasDerivAt (fun l => transferDeriv M 1 l i - transferDeriv M 1 l k)
+      (transferDeriv M 2 x i - transferDeriv M 2 x k) x :=
+    fun x => (hasDerivAt_transferDeriv M 1 x i).sub (hasDerivAt_transferDeriv M 1 x k)
+  have hderiv : deriv D = fun x => transferDeriv M 1 x i - transferDeriv M 1 x k :=
+    funext fun x => (hD0 x).deriv
+  have hdiff : Differentiable ℝ D := fun x => (hD0 x).differentiableAt
+  refine ⟨expTransfer_le_of_rewardDominates hd, ?_, ?_, ?_⟩
+  · refine monotone_of_deriv_nonneg hdiff fun x => ?_
+    rw [hderiv]
+    exact sub_nonneg.2 (transferDeriv_le_of_rewardDominates hr hd 1 x)
+  · refine Monotone.convexOn_univ_of_deriv hdiff ?_
+    rw [hderiv]
+    refine monotone_of_deriv_nonneg (fun x => (hD1 x).differentiableAt) fun x => ?_
+    rw [(hD1 x).deriv]
+    exact sub_nonneg.2 (transferDeriv_le_of_rewardDominates hr hd 2 x)
+  · by_cases hne : RewardLawsDiffer M i k
+    · refine (convexOn_log_of_sq_deriv_le hD0 hD1
+        (fun x => sub_pos.2 (expTransfer_lt_of_rewardDominates hd hne x)) fun x => ?_).1
+      have h := PropOrders.transferDeriv_sub_sq_le hr hd x
+      rwa [transferDeriv_zero, transferDeriv_zero] at h
+    · have hki : RewardDominates M k i := fun s => by
+        by_contra h
+        exact hne ⟨s, fun h' => h (le_of_eq h')⟩
+      have h0 : (fun l => Real.log (expTransfer M l i - expTransfer M l k)) = fun _ => 0 := by
+        funext l
+        rw [le_antisymm (expTransfer_le_of_rewardDominates hki l)
+          (expTransfer_le_of_rewardDominates hd l), sub_self, Real.log_zero]
+      rw [h0]
+      exact convexOn_const 0 convex_univ
 
 /-- **main.tex Prop 9(b)** (weak setting: A2, A3, no A1; orchestrator decision). If the reward of
 `i` is a mean-preserving spread of that of `k`, then `Φ_i(λ) ≥ Φ_k(λ)` for `λ ≥ 0`,
@@ -60,7 +139,18 @@ def prop_orders_b : Prop :=
       expTransfer M 0 i = expTransfer M 0 k
 
 theorem prop_orders_b_verdict : prop_orders_b := by
-  sorry
+  intro A O _ _ M _ i k h
+  have hpos : ∀ lam, 0 ≤ lam → expTransfer M lam k ≤ expTransfer M lam i := fun lam hl =>
+    h (curvedTransform lam) (convexOn_curvedTransform hl)
+  have hneg : ∀ lam, lam ≤ 0 → expTransfer M lam i ≤ expTransfer M lam k := by
+    intro lam hl
+    have h1 := h (fun y => -curvedTransform lam y) (concaveOn_curvedTransform hl).neg
+    have hn : ∀ b, M.payment (fun j => -curvedTransform lam (M.reward j)) b =
+        -expTransfer M lam b := fun b => by
+      simp [expTransfer, Model.payment, expectedUtility, Finset.sum_neg_distrib]
+    rw [hn, hn] at h1
+    exact neg_le_neg_iff.1 h1
+  exact ⟨hpos, hneg, le_antisymm (hneg 0 le_rfl) (hpos 0 le_rfl)⟩
 
 /-- **main.tex Prop 9(c) (separation)** (weak setting: A2, A3, no A1; orchestrator decision, audit
 round 1). If the reward distributions of `i` and `k` differ, `Φ_i(λ) = Φ_k(λ)` for at most `m − 2`

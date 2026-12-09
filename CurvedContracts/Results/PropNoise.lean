@@ -6,6 +6,8 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Prelims.Transfer
+public import CurvedContracts.Prelims.Reduction
 
 /-!
 # main.tex Prop 11: common additive noise (§3)
@@ -54,7 +56,52 @@ def prop_noise : Prop :=
           M.payment (curvedWage M α lam) a +
             α * (1 - (expectedUtility (fun k => Real.exp (lam * z k)) ν)⁻¹) / lam
 
+namespace PropNoise
+
+variable {A O K : Type*} [Fintype O] [Fintype K]
+
+/-- The weights of the product law. -/
+theorem prodLaw_weights (μ : StdSimplex ℝ O) (ν : StdSimplex ℝ K) (p : O × K) :
+    (prodLaw μ ν).weights p = μ.weights p.1 * ν.weights p.2 := by
+  simp [prodLaw]
+
+/-- **The transfer identity** `Φ_{Y+Z}(λ) = M_Z(λ) Φ_Y(λ) + Φ_Z(λ)`. -/
+theorem expTransfer_noisyModel (M : Model A O) (ν : StdSimplex ℝ K) (z : K → ℝ) (lam : ℝ)
+    (a : A) :
+    expTransfer (noisyModel M ν z) lam a =
+      expectedUtility (fun k => Real.exp (lam * z k)) ν * expTransfer M lam a +
+        expectedUtility (fun k => curvedTransform lam (z k)) ν := by
+  have hμ := (M.law a).total_of_fintype
+  simp only [expTransfer, Model.payment, expectedUtility, noisyModel, prodLaw_weights,
+    Fintype.sum_prod_type, curvedTransform_add, mul_add, Finset.sum_add_distrib]
+  rw [add_comm]
+  congr 1
+  · rw [Finset.sum_mul, Finset.sum_comm]
+    refine Finset.sum_congr rfl fun o _ => ?_
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun k _ => ?_
+    ring
+  · rw [Finset.sum_comm, ← one_mul (∑ k, ν.weights k * curvedTransform lam (z k)), ← hμ,
+      Finset.sum_mul, Finset.sum_comm]
+    refine Finset.sum_congr rfl fun k _ => ?_
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun o _ => ?_
+    ring
+
+end PropNoise
+
 theorem prop_noise_verdict : prop_noise := by
-  sorry
+  intro A O K _ _ _ M _ ν z _
+  have hT := PropNoise.expTransfer_noisyModel M ν z
+  have hm : ∀ lam : ℝ, 0 < expectedUtility (fun k => Real.exp (lam * z k)) ν := fun lam =>
+    expectedUtility_exp_pos (fun k => lam * z k) ν
+  refine ⟨hT, fun lam a => ?_, fun α lam a => ?_, fun α lam a hl => ?_⟩
+  · exact mem_curvatureSet_iff_of_expTransfer_eq M (M' := noisyModel M ν z) (hm lam)
+      (fun _ => rfl) (fun b => hT lam b) a
+  · exact (bestResponse_curvedWage_iff_of_expTransfer_eq M (M' := noisyModel M ν z) (hm lam)
+      (fun _ => rfl) (fun b => hT lam b) α a).symm
+  · rw [payment_curvedWage, payment_curvedWage, hT, expectedUtility_curvedTransform hl]
+    have h1 := hm lam
+    field_simp
 
 end CurvedContracts
