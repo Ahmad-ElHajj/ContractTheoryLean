@@ -25,6 +25,7 @@ Contracts* (EC 2019, [arXiv:1808.03713](https://arxiv.org/abs/1808.03713)).
 | `CURVED_FINDINGS.md` | Stage C results: the new bound `OPT ≤ (n − 1)·CUR` under MLRP, the main.tex errata, and which DRT results survive for curved contracts. |
 | `blueprint/curved/` | Stage C porting table, statement audits, blueprints, and independent reviews of every refutation. |
 | `scripts/check_curved_file.py` | Stage C per-file checker: frozen statements, verdict shape `X` or `¬ X`, no loopholes, compiles. |
+| `python/curvedopt.py` | Computes the best curved contract for a given setting, over any curvature range (e.g. λ ≤ 0 for concave contracts), with exact LIN/MON/OPT. The algorithm rests on the Stage C theorems; see `python/README.md`. |
 | `vendor/atlas-lean/` | 8 files copied unchanged from facebookresearch/atlas-lean @ `0be3f06`. See `VENDOR.md`. |
 
 ## Build
