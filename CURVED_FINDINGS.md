@@ -25,7 +25,7 @@ Every settled verdict depends only on the standard axioms `propext`, `Classical.
 | | proved | refuted | total |
 |---|---|---|---|
 | main.tex claims, with their repaired companions, one contrast claim and `mlrp_gap_upper` | 97 | 9 | 106 |
-| DRT ports (`port_*`), including the strict-reward and n ≥ 3 variants | 31 | 35 | 66 |
+| DRT ports (`port_*`), including the strict-reward and n ≥ 3 variants | 32 | 35 | 67 |
 | **total** | **128** | **44** | **172** |
 
 ## 1. New result: curved contracts beat linear contracts by one action under MLRP
