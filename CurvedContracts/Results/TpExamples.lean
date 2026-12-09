@@ -6,6 +6,8 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Results.ThmFinite
+import Mathlib.LinearAlgebra.Vandermonde
 
 /-!
 # main.tex §5.2, opening paragraph: TP₂ and TP₃ examples
@@ -84,6 +86,69 @@ theorem lawMatrix_eq_single {n m : ℕ} {M : Model (Fin n) (Fin m)} {y : Fin n �
     · rw [h, hone]
     · exact hzero a j h
 
+/-- **M2 (total positivity of the exponential kernel).** For strictly increasing `θ` and `σ`,
+`det [e^{θ_a σ_d}] > 0`. The determinant never vanishes on the convex set of strictly increasing
+pairs (a vanishing determinant gives a nonzero exponential sum with `p` distinct zeros, against
+`ThmFinite.expSum_zerosLE`), and it is positive at a Vandermonde point. -/
+theorem det_exp_kernel_pos {p : ℕ} {θ σ : Fin p → ℝ} (hθ : StrictMono θ) (hσ : StrictMono σ) :
+    0 < (Matrix.of fun a d : Fin p => Real.exp (θ a * σ d)).det := by
+  classical
+  set f : (Fin p → ℝ) × (Fin p → ℝ) → ℝ :=
+    fun x => (Matrix.of fun a d : Fin p => Real.exp (x.1 a * x.2 d)).det with hfdef
+  set S : Set ((Fin p → ℝ) × (Fin p → ℝ)) := {x | StrictMono x.1 ∧ StrictMono x.2}
+  have hcomb : ∀ {u v : Fin p → ℝ}, StrictMono u → StrictMono v → ∀ {t w : ℝ}, 0 ≤ t → 0 ≤ w →
+      t + w = 1 → StrictMono (t • u + w • v) := by
+    intro u v hu hv t w ht hw htw i j hij
+    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+    have h1 := hu hij
+    have h2 := hv hij
+    rcases ht.lt_or_eq with ht' | ht'
+    · nlinarith [mul_lt_mul_of_pos_left h1 ht', mul_le_mul_of_nonneg_left h2.le hw]
+    · have hw' : 0 < w := by linarith
+      nlinarith [mul_lt_mul_of_pos_left h2 hw', mul_le_mul_of_nonneg_left h1.le ht]
+  have hS : Convex ℝ S := by
+    intro x hx y hy t w ht hw htw
+    exact ⟨hcomb hx.1 hy.1 ht hw htw, hcomb hx.2 hy.2 ht hw htw⟩
+  have hcont : Continuous f := by
+    refine Continuous.matrix_det ?_
+    exact continuous_pi fun a => continuous_pi fun d => by fun_prop
+  have hne : ∀ x ∈ S, f x ≠ 0 := by
+    rintro ⟨θ', σ'⟩ ⟨h1, h2⟩ h0
+    obtain ⟨γ, hγ, hvec⟩ := Matrix.exists_vecMul_eq_zero_iff.2 h0
+    have hp : 0 < p := by
+      rcases Nat.eq_zero_or_pos p with rfl | hp
+      · exact absurd (funext fun i => i.elim0) hγ
+      · exact hp
+    have hz := ThmFinite.expSum_zerosLE h1.injective hγ
+    have := hz (Finset.univ.image σ') (fun _ => 1) fun z hz i hi => by
+      obtain rfl : i = 0 := by omega
+      obtain ⟨d, -, rfl⟩ := Finset.mem_image.1 hz
+      have := congrFun hvec d
+      simp only [Matrix.vecMul, dotProduct, Matrix.of_apply, Pi.zero_apply] at this
+      simp only [iteratedDeriv_zero]
+      rw [← this]
+      exact Finset.sum_congr rfl fun a _ => by rw [mul_comm (σ' d)]
+    rw [Finset.sum_const, Finset.card_image_of_injective _ h2.injective, Finset.card_univ,
+      Fintype.card_fin, smul_eq_mul, mul_one] at this
+    omega
+  -- the base point: a Vandermonde matrix
+  set x₀ : (Fin p → ℝ) × (Fin p → ℝ) := (fun a => ((a : ℕ) : ℝ), fun d => ((d : ℕ) : ℝ))
+  have hx₀ : x₀ ∈ S := ⟨fun a b h => Nat.cast_lt.2 h, fun a b h => Nat.cast_lt.2 h⟩
+  have hf₀ : 0 < f x₀ := by
+    have hK : (Matrix.of fun a d : Fin p => Real.exp (x₀.1 a * x₀.2 d)) =
+        (Matrix.vandermonde fun d : Fin p => Real.exp ((d : ℕ) : ℝ)).transpose := by
+      ext a d
+      simp [x₀, Matrix.vandermonde_apply, ← Real.exp_nat_mul]
+    simp only [f, hK, Matrix.det_transpose, Matrix.det_vandermonde]
+    refine Finset.prod_pos fun i _ => Finset.prod_pos fun j hj => sub_pos.2 ?_
+    exact Real.exp_lt_exp.2 (Nat.cast_lt.2 (Fin.lt_def.1 (Finset.mem_Ioi.1 hj)))
+  by_contra hle
+  push Not at hle
+  have hlt : f (θ, σ) < 0 := lt_of_le_of_ne hle (hne _ ⟨hθ, hσ⟩)
+  obtain ⟨x, hxS, hx0⟩ := hS.isPreconnected.intermediate_value (a := (θ, σ)) (b := x₀)
+    ⟨hθ, hσ⟩ hx₀ hcont.continuousOn ⟨hlt.le, hf₀.le⟩
+  exact hne x hxS hx0
+
 end TpExamples
 
 /-- **main.tex §5.2, opening paragraph (exponential families).** "Exponential families
@@ -99,7 +164,29 @@ def tp_exponential_family : Prop :=
       ∀ p : ℕ, MinorsNonneg p (lawMatrix M)
 
 theorem tp_exponential_family_verdict : tp_exponential_family := by
-  sorry
+  intro n m M b s θ hb hθ hs hw p r c
+  classical
+  have hZ : ∀ i, 0 < ∑ j', b j' * Real.exp (θ i * s j') := by
+    intro i
+    refine lt_of_le_of_ne (Finset.sum_nonneg fun j _ => mul_nonneg (hb j) (Real.exp_pos _).le)
+      fun h0 => ?_
+    have := (M.law i).total_of_fintype
+    simp only [hw i, ← h0, div_zero, Finset.sum_const_zero] at this
+    norm_num at this
+  have hsub : (lawMatrix M).submatrix r c = Matrix.of fun a d =>
+      (∑ j', b j' * Real.exp (θ (r a) * s j'))⁻¹ * (b (c d) * Real.exp (θ (r a) * s (c d))) := by
+    ext a d
+    simp only [Matrix.submatrix_apply, lawMatrix, Matrix.of_apply, hw]
+    rw [div_eq_inv_mul]
+  have h1 := Matrix.det_mul_column (fun a => (∑ j', b j' * Real.exp (θ (r a) * s j'))⁻¹)
+    (Matrix.of fun a d => b (c d) * Real.exp (θ (r a) * s (c d)))
+  have h2 := Matrix.det_mul_row (fun d => b (c d))
+    (Matrix.of fun a d => Real.exp (θ (r a) * s (c d)))
+  simp only [Matrix.of_apply] at h1 h2
+  rw [hsub, h1, h2]
+  exact mul_nonneg (Finset.prod_nonneg fun a _ => (inv_pos.2 (hZ _)).le)
+    (mul_nonneg (Finset.prod_nonneg fun d _ => hb _)
+      (TpExamples.det_exp_kernel_pos (hθ.comp r.strictMono) (hs.comp c.strictMono)).le)
 
 /-- **main.tex §5.2, opening paragraph (deterministic technologies).** "Deterministic technologies
 with increasing `y_i` are TP₃ as well" (outcomes sorted by increasing reward, as in §5.2). A fact

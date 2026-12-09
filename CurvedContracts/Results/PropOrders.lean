@@ -8,6 +8,7 @@ module
 public import CurvedContracts.Definition
 public import CurvedContracts.Prelims.Transfer
 public import CurvedContracts.Prelims.Reduction
+public import CurvedContracts.Results.ThmFinite
 
 /-!
 # main.tex Prop 9: stochastic orders (§3)
@@ -177,6 +178,32 @@ def prop_orders_c : Prop :=
           signChanges (fun s => survival M i s - survival M k s)
 
 theorem prop_orders_c_verdict : prop_orders_c := by
-  sorry
+  intro A O _ _ M _ i k hdiff
+  classical
+  set c : A → ℝ := fun b => (if b = i then 1 else 0) - (if b = k then 1 else 0) with hcdef
+  have hΦ : ∀ lam, ∑ b, c b * expTransfer M lam b = expTransfer M lam i - expTransfer M lam k := by
+    intro lam
+    simp [c, sub_mul, Finset.sum_sub_distrib]
+  have hS : ∀ s, ∑ b, c b * survival M b s = survival M i s - survival M k s := by
+    intro s
+    simp [c, sub_mul, Finset.sum_sub_distrib]
+  have hc : ∑ b, c b = 0 := by simp [c, Finset.sum_sub_distrib]
+  obtain ⟨K, hK, hKm, hKs⟩ := ThmFinite.comb_zerosLE hc (by
+    obtain ⟨s, hs⟩ := hdiff
+    exact ⟨s, by rw [hS]; exact sub_ne_zero.2 hs⟩)
+  have hK' : ThmFinite.ZerosLE (fun l => expTransfer M l i - expTransfer M l k) K := by
+    convert hK using 1
+    funext l
+    exact (hΦ l).symm
+  have han : ∀ z, AnalyticAt ℝ (fun l => expTransfer M l i - expTransfer M l k) z := fun z =>
+    (analyticAt_expTransfer M i z).sub (analyticAt_expTransfer M k z)
+  have hsum := hK'.sum_analyticOrderAt_le han
+  refine ⟨fun Z => ?_, fun Z => ?_⟩
+  · calc _ ≤ (K : ℕ∞) + 2 := by gcongr; exact hsum Z
+      _ ≤ _ := by exact_mod_cast hKm
+  · refine (hsum Z).trans ?_
+    convert hKs using 2
+    funext s
+    exact (hS s).symm
 
 end CurvedContracts
