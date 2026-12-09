@@ -6,6 +6,9 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Prelims.Reduction
+public import LinearContractTheory.Results.Theorem2
+public import LinearContractTheory.Results.Theorem6
 
 /-!
 # Port of DRT Theorem 6
@@ -39,6 +42,23 @@ def port_theorem6 : Prop :=
     ∃ M : Model (Fin n) (Fin 4), IsMLRPSetting M ∧ 0 < CUR M ∧ (n - 1 - ε) * CUR M ≤ OPT M
 
 theorem port_theorem6_verdict : port_theorem6 := by
-  sorry
+  intro n hn ε hε
+  obtain ⟨M, hM, hMON, hle⟩ := theorem6 n hn ε hε
+  have hr : ∀ j, 0 ≤ M.reward j := hM.1.1.1
+  have hCM : CUR M ≤ MON M := CUR_le_MON M hr hM.2.1.monotone
+  have hOPT : 0 < OPT M := hMON.trans_le (MON_le_OPT M)
+  have hALG : 0 < ALG M := by
+    have h2 := (theorem2 M hM.1.1).1
+    by_contra h
+    push Not at h
+    have : (N M : ℝ) * ALG M ≤ 0 :=
+      mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg _) h
+    linarith
+  refine ⟨M, hM, hALG.trans_le (ALG_le_CUR M), ?_⟩
+  rcases le_or_gt ((n : ℝ) - 1 - ε) 0 with h | h
+  · have hC0 : 0 ≤ CUR M := CUR_nonneg M hr
+    have : ((n : ℝ) - 1 - ε) * CUR M ≤ 0 := mul_nonpos_of_nonpos_of_nonneg h hC0
+    linarith
+  · exact (mul_le_mul_of_nonneg_left hCM h.le).trans hle
 
 end CurvedContracts

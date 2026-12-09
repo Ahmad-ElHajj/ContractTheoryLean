@@ -6,6 +6,7 @@ Authors: Ahmad El Hajj
 module
 
 public import CurvedContracts.Definition
+public import CurvedContracts.Prelims.Reduction
 
 /-!
 # Port of DRT §2, "there is always an individually rational choice of action"
@@ -38,6 +39,7 @@ def port_exists_implements_of_limitedLiability : Prop :=
 
 theorem port_exists_implements_of_limitedLiability_verdict :
     port_exists_implements_of_limitedLiability := by
-  sorry
+  intro A O _ _ M hM α hα lam
+  exact exists_implements_curvedWage hM hα lam
 
 end CurvedContracts

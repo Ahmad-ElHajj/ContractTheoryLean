@@ -43,6 +43,10 @@ def port_observation3 : Prop :=
         indiffShareCurved M lam a a' * expTransfer M lam a' - M.cost a'
 
 theorem port_observation3_verdict : port_observation3 := by
-  sorry
+  intro A O _ _ M lam a a' hΦ _
+  have h : expTransfer M lam a' - expTransfer M lam a ≠ 0 := (sub_pos.2 hΦ).ne'
+  unfold indiffShareCurved
+  field_simp
+  ring
 
 end CurvedContracts
