@@ -8,6 +8,9 @@ module
 public import CurvedContracts.Definition
 public import LinearContractTheory.Prelims
 public import LinearContractTheory.Results.Theorem3
+public import CurvedContracts.Prelims.Reduction
+public import CurvedContracts.Prelims.Transfer
+public import CurvedContracts.Results.PropElasticity
 
 /-!
 # main.tex Cor 25: linear contracts are generically not locally optimal (§6)
@@ -258,6 +261,66 @@ theorem cor_local_verdict : ¬ cor_local := by
   rw [CorLocal.minCurvedPayment_log3, CorLocal.localModel_cost] at h2
   norm_num at h2
 
+namespace CorLocal
+
+/-! ### Helpers for `cor_local_near_zero` -/
+
+section NearZero
+
+variable {A O : Type} [Fintype A] [Fintype O] {M : Model A O}
+
+/-- A unique binding constraint persists near `λ₀` (a private copy of
+`PropElasticity.uniqueBindingConstraint_eventually`). -/
+private theorem ubc_eventually {lam₀ : ℝ} {i k : A} (h : UniqueBindingConstraint M lam₀ i k) :
+    ∀ᶠ lam in 𝓝 lam₀, UniqueBindingConstraint M lam i k := by
+  obtain ⟨hΦ, hc, hj⟩ := h
+  have hcont : ∀ a, Continuous fun l => expTransfer M l a := fun a => continuous_expTransfer M a
+  have hD : ContinuousAt (fun l => indiffShareCurved M l k i) lam₀ := by
+    unfold indiffShareCurved
+    exact continuousAt_const.div ((hcont i).sub (hcont k)).continuousAt (sub_ne_zero.2 hΦ.ne')
+  have h1 : ∀ᶠ lam in 𝓝 lam₀, expTransfer M lam k < expTransfer M lam i :=
+    (hcont k).continuousAt.eventually_lt (hcont i).continuousAt hΦ
+  have h3 : ∀ᶠ lam in 𝓝 lam₀, ∀ j, j ≠ i → j ≠ k →
+      indiffShareCurved M lam k i * expTransfer M lam j - M.cost j <
+        indiffShareCurved M lam k i * expTransfer M lam i - M.cost i := by
+    rw [Filter.eventually_all]
+    intro j
+    by_cases hji : j = i
+    · exact Filter.Eventually.of_forall fun _ h => absurd hji h
+    by_cases hjk : j = k
+    · exact Filter.Eventually.of_forall fun _ _ h => absurd hjk h
+    have := ((hD.mul (hcont j).continuousAt).sub continuousAt_const).eventually_lt
+      ((hD.mul (hcont i).continuousAt).sub continuousAt_const) (hj j hji hjk)
+    exact this.mono fun _ h _ _ => h
+  filter_upwards [h1, h3] with lam h1 h3
+  exact ⟨h1, hc, h3⟩
+
+end NearZero
+
+/-- A positive derivative at `0` gives `f 0 < f t` for small `t > 0`. -/
+private theorem eventually_lt_of_hasDerivAt_pos {f : ℝ → ℝ} {d : ℝ} (hf : HasDerivAt f d 0)
+    (hd : 0 < d) : ∀ᶠ t in 𝓝[>] 0, f 0 < f t := by
+  filter_upwards [hf.tendsto_slope_zero_right.eventually (lt_mem_nhds hd), self_mem_nhdsWithin]
+    with t ht htpos
+  simp only [zero_add, smul_eq_mul] at ht
+  have htpos : 0 < t := htpos
+  have := mul_pos htpos ht
+  rw [← mul_assoc, mul_inv_cancel₀ htpos.ne', one_mul] at this
+  linarith
+
+/-- A negative derivative at `0` gives `f 0 < f t` for small `t < 0`. -/
+private theorem eventually_lt_of_hasDerivAt_neg {f : ℝ → ℝ} {d : ℝ} (hf : HasDerivAt f d 0)
+    (hd : d < 0) : ∀ᶠ t in 𝓝[<] 0, f 0 < f t := by
+  filter_upwards [hf.tendsto_slope_zero_left.eventually (gt_mem_nhds hd), self_mem_nhdsWithin]
+    with t ht htneg
+  simp only [zero_add, smul_eq_mul] at ht
+  have htneg : t < 0 := htneg
+  have := mul_pos_of_neg_of_neg htneg ht
+  rw [← mul_assoc, mul_inv_cancel₀ htneg.ne, one_mul] at this
+  linarith
+
+end CorLocal
+
 /-- **Companion (repaired variant) of `cor_local`; not in main.tex.** As `cor_local`, with the
 `R_k = 0` part made local: `λ ∈ Λ_i` and `P_i(λ) = c_i − c_k` for every `λ` in some
 neighbourhood `|λ| < δ` of `0` (the unique binding constraint persists near `0`). The `R_k > 0`
@@ -283,6 +346,70 @@ def cor_local_near_zero : Prop :=
             lam ∈ curvatureSet M i ∧ minCurvedPayment M lam i = M.cost i - M.cost k)
 
 theorem cor_local_near_zero_verdict : cor_local_near_zero := by
-  sorry
+  intro A O _ _ M hM i k ⟨α, hα, himp, hpay⟩ hubc
+  have hr := hM.1
+  -- `ALG ≤ U_i(0)`: the optimal linear contract is the curved contract `(α, 0)`.
+  have hALG : ALG M ≤ curvedUtility M 0 i := by
+    rw [← curvedWage_zero] at himp
+    rw [← hpay, ← curvedWage_zero]
+    exact (payoff_le_curvedUtility hr hα himp).2
+  -- Near `0` the unique binding constraint persists, so `λ ∈ Λ_i` and `U_i(λ) ≤ CURat λ`.
+  have hstep1 : ∀ᶠ lam in 𝓝 0, curvedUtility M lam i ≤ CURat M lam :=
+    (CorLocal.ubc_eventually hubc).mono fun lam hl =>
+      curvedUtility_le_CURat hM hl.minCurvedShare_eq.2.1
+  have hΦ := hubc.1
+  rw [expTransfer_zero, expTransfer_zero] at hΦ
+  have hc := hubc.2.1
+  refine ⟨fun hRk => ?_, fun hRk0 => ?_⟩
+  · have hRi : 0 < expReward M i := hRk.trans hΦ
+    have hd := prop_elasticity_zero_verdict M hM i k hubc hRk
+    have hden : 0 < 2 * (expReward M i - expReward M k) ^ 2 :=
+      mul_pos two_pos (pow_pos (sub_pos.2 hΦ) 2)
+    have hA : moment M 2 k / expReward M k < moment M 2 i / expReward M i →
+        ∀ᶠ lam in 𝓝[>] 0, ALG M < CURat M lam := by
+      intro hlt
+      rw [div_lt_div_iff₀ hRk hRi] at hlt
+      have hdpos : 0 < (M.cost i - M.cost k) *
+          (moment M 2 i * expReward M k - moment M 2 k * expReward M i) /
+            (2 * (expReward M i - expReward M k) ^ 2) :=
+        div_pos (mul_pos (by linarith) (by linarith)) hden
+      filter_upwards [CorLocal.eventually_lt_of_hasDerivAt_pos hd hdpos,
+        hstep1.filter_mono nhdsWithin_le_nhds] with lam h1 h2
+      linarith
+    have hB : moment M 2 i / expReward M i < moment M 2 k / expReward M k →
+        ∀ᶠ lam in 𝓝[<] 0, ALG M < CURat M lam := by
+      intro hlt
+      rw [div_lt_div_iff₀ hRi hRk] at hlt
+      have hdneg : (M.cost i - M.cost k) *
+          (moment M 2 i * expReward M k - moment M 2 k * expReward M i) /
+            (2 * (expReward M i - expReward M k) ^ 2) < 0 :=
+        div_neg_of_neg_of_pos (mul_neg_of_pos_of_neg (by linarith) (by linarith)) hden
+      filter_upwards [CorLocal.eventually_lt_of_hasDerivAt_neg hd hdneg,
+        hstep1.filter_mono nhdsWithin_le_nhds] with lam h1 h2
+      linarith
+    refine ⟨hA, hB, fun hloc => ?_⟩
+    rw [CURat_zero] at hloc
+    rcases lt_trichotomy (moment M 2 i / expReward M i) (moment M 2 k / expReward M k) with
+      h | h | h
+    · exfalso
+      obtain ⟨lam, h1, h2⟩ := ((hB h).and (hloc.filter_mono nhdsWithin_le_nhds)).exists
+      linarith
+    · exact h
+    · exfalso
+      obtain ⟨lam, h1, h2⟩ := ((hA h).and (hloc.filter_mono nhdsWithin_le_nhds)).exists
+      linarith
+  · have hΦk : ∀ lam, expTransfer M lam k = 0 := fun lam =>
+      (expTransfer_eq_zero_iff M hr lam k).2 hRk0
+    refine ⟨fun lam => by rw [transferRatio, hΦk, zero_div], ?_⟩
+    have hev : ∀ᶠ lam in 𝓝 (0 : ℝ), lam ∈ curvatureSet M i ∧
+        minCurvedPayment M lam i = M.cost i - M.cost k := by
+      filter_upwards [CorLocal.ubc_eventually hubc] with lam hl
+      obtain ⟨-, hmem, hs⟩ := hl.minCurvedShare_eq
+      refine ⟨hmem, ?_⟩
+      have hΦi : 0 < expTransfer M lam i := by have := hl.1; rwa [hΦk] at this
+      rw [minCurvedPayment_eq M hr hmem, hs, indiffShareCurved, hΦk, sub_zero]
+      field_simp
+    obtain ⟨δ, hδ, hδ'⟩ := Metric.eventually_nhds_iff.1 hev
+    exact ⟨δ, hδ, fun lam hlam => hδ' (by rwa [Real.dist_eq, sub_zero])⟩
 
 end CurvedContracts
