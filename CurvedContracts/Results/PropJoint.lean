@@ -8,6 +8,8 @@ module
 public import CurvedContracts.Definition
 public import CurvedContracts.Prelims.Reduction
 public import CurvedContracts.Prelims.Phi
+public import CurvedContracts.Prelims.Transfer
+public import CurvedContracts.Results.PropOrders
 
 /-!
 # main.tex Prop 15: joint structure in `(α, λ)` (§4)
@@ -90,6 +92,64 @@ theorem differentiable_expTransfer_lam (M : Model A O) (a : A) :
 theorem continuous_expTransfer_lam (M : Model A O) (a : A) :
     Continuous fun l => expTransfer M l a :=
   (differentiable_expTransfer_lam M a).continuous
+
+/-- Strict first-order dominance under a positive weight: if `i` dominates `k`, their reward laws
+differ and `h > 0` on `(0, ∞)`, then `∫_0^∞ h S_k < ∫_0^∞ h S_i` (nonnegative rewards). The
+survival functions differ at some `s₀ ≥ 0` and are constant just to the right of it. -/
+theorem setIntegral_mul_survival_lt {M : Model A O} (hr : ∀ j, 0 ≤ M.reward j) {i k : A}
+    (hd : RewardDominates M i k) (hne : RewardLawsDiffer M i k) {h : ℝ → ℝ} (hh : Continuous h)
+    (hpos : ∀ s, 0 < s → 0 < h s) :
+    ∫ s in Set.Ioi (0 : ℝ), h s * survival M k s <
+      ∫ s in Set.Ioi (0 : ℝ), h s * survival M i s := by
+  obtain ⟨s₀, hs₀⟩ := hne
+  have hlt : survival M k s₀ < survival M i s₀ := lt_of_le_of_ne (hd s₀) (Ne.symm hs₀)
+  have hs₀0 : 0 ≤ s₀ := by
+    by_contra hneg
+    push Not at hneg
+    rw [survival_of_neg M hr i hneg, survival_of_neg M hr k hneg] at hs₀
+    exact hs₀ rfl
+  have hev : ∀ᶠ s in 𝓝[>] s₀, ∀ j, s₀ < M.reward j → s < M.reward j := by
+    rw [eventually_all]
+    intro j
+    by_cases hj : s₀ < M.reward j
+    · exact (eventually_nhdsWithin_of_eventually_nhds (eventually_lt_nhds hj)).mono
+        fun s hs _ => hs
+    · exact Eventually.of_forall fun _ h' => absurd h' hj
+  obtain ⟨u, hu, hsub⟩ := mem_nhdsGT_iff_exists_Ioo_subset.1 hev
+  have hconst : ∀ b, ∀ s ∈ Set.Ioo s₀ u, survival M b s = survival M b s₀ := by
+    intro b s hs
+    simp only [survival]
+    refine Finset.sum_congr (Finset.filter_congr fun j _ => ⟨fun hsj => hs.1.trans hsj,
+      fun hj => hsub hs j hj⟩) fun _ _ => rfl
+  have hik := integrableOn_mul_survival M hh k
+  have hii := integrableOn_mul_survival M hh i
+  rw [← sub_pos, ← MeasureTheory.integral_sub hii hik,
+    MeasureTheory.setIntegral_pos_iff_support_of_nonneg_ae
+      ((MeasureTheory.ae_restrict_iff' (measurableSet_Ioi (a := (0 : ℝ)))).2
+        (Eventually.of_forall fun s hs =>
+          sub_nonneg.2 (mul_le_mul_of_nonneg_left (hd s) (hpos s (Set.mem_Ioi.1 hs)).le)))
+      (hii.sub hik)]
+  calc (0 : ENNReal) < MeasureTheory.volume (Set.Ioo s₀ u) := by
+        rw [Real.volume_Ioo]; exact ENNReal.ofReal_pos.2 (sub_pos.2 hu)
+    _ ≤ _ := MeasureTheory.measure_mono fun s hs => by
+        have hs0 : 0 < s := hs₀0.trans_lt hs.1
+        refine ⟨?_, hs0⟩
+        rw [Function.mem_support, hconst i s hs, hconst k s hs, ← mul_sub]
+        exact (mul_pos (hpos s hs0) (sub_pos.2 hlt)).ne'
+
+/-- If `i` first-order dominates `k` and their reward laws differ, `λ ↦ Φ_i(λ) − Φ_k(λ)` is
+strictly increasing: its derivative `∫_0^∞ s e^{λs} (S_i − S_k) ds` is positive. -/
+theorem strictMono_expTransfer_sub {M : Model A O} (hr : ∀ j, 0 ≤ M.reward j) {i k : A}
+    (hd : RewardDominates M i k) (hne : RewardLawsDiffer M i k) :
+    StrictMono fun l => expTransfer M l i - expTransfer M l k := by
+  have hD0 : ∀ x, HasDerivAt (fun l => expTransfer M l i - expTransfer M l k)
+      (transferDeriv M 1 x i - transferDeriv M 1 x k) x :=
+    fun x => (hasDerivAt_expTransfer M x i).sub (hasDerivAt_expTransfer M x k)
+  refine strictMono_of_deriv_pos fun x => ?_
+  rw [(hD0 x).deriv, sub_pos, transferDeriv_eq_setIntegral_survival M hr,
+    transferDeriv_eq_setIntegral_survival M hr]
+  exact setIntegral_mul_survival_lt hr hd hne (h := fun s => s ^ 1 * Real.exp (x * s))
+    (by fun_prop) fun s hs => mul_pos (pow_pos hs 1) (Real.exp_pos _)
 
 end PropJoint
 
@@ -205,6 +265,22 @@ def prop_joint_c : Prop :=
         ConcaveOn ℝ Set.univ (fun lam => Real.log (indiffShareCurved M lam k i)))
 
 theorem prop_joint_c_verdict : prop_joint_c := by
-  sorry
+  intro A O _ _ M hM i k
+  refine ⟨fun lam hne => ?_, fun hd hne hc => ?_⟩
+  · -- `α_{ki} (Φ_i − Φ_k) = c_i − c_k`
+    have key : indiffShareCurved M lam k i * (expTransfer M lam i - expTransfer M lam k) =
+        M.cost i - M.cost k := div_mul_cancel₀ _ (sub_ne_zero.2 hne)
+    linear_combination key
+  · -- `D = Φ_i − Φ_k` is positive and strictly increasing; `log D` is convex (`prop_orders_a`)
+    have hD : ∀ l, 0 < expTransfer M l i - expTransfer M l k := fun l =>
+      sub_pos.2 (expTransfer_lt_of_rewardDominates hd hne l)
+    have hmono := PropJoint.strictMono_expTransfer_sub hM.1 hd hne
+    have hc' : 0 < M.cost i - M.cost k := sub_pos.2 hc
+    refine ⟨fun l₁ l₂ hl => div_lt_div_of_pos_left hc' (hD l₁) (hmono hl), ?_⟩
+    have hconv := (prop_orders_a_verdict M hM i k hd).2.2.2
+    refine (hconv.neg.add_const (Real.log (M.cost i - M.cost k))).congr fun l _ => ?_
+    simp only [Pi.add_apply, Pi.neg_apply, indiffShareCurved]
+    rw [Real.log_div hc'.ne' (hD l).ne']
+    ring
 
 end CurvedContracts
