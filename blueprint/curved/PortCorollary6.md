@@ -1,5 +1,7 @@
 # Blueprint: `PortCorollary6` (port of DRT Corollary 6)
 
+> **Status (final): proved.** This blueprint predates the proof; see the Lean file and `CURVED_FINDINGS.md` §4.
+
 Lean file: `CurvedContracts/Results/PortCorollary6.lean`. Source: DRT Cor 6; PORTING #32 (G1).
 Stage B original: `corollary6` in `LinearContractTheory/Results/Corollary6.lean`, an instance of the
 Theorem 3 ladder.

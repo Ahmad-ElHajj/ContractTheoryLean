@@ -5,7 +5,7 @@ Contracts* (EC 2019, [arXiv:1808.03713](https://arxiv.org/abs/1808.03713)).
 
 - **Stage A** (done): the classical hidden-action model and DRT's auxiliary definitions.
 - **Stage B** (done): DRT's claims (§§2–6, Appendices A–C), stated and **all proved**: 49 theorems, no `sorry`, axioms `propext`, `Classical.choice` and `Quot.sound` only.
-- **Stage C**: curved contracts, which live in a separate project.
+- **Stage C** (done): curved contracts `t_j = α·φ_λ(x_j)`, `φ_λ(y) = (e^{λy} − 1)/λ`, in the library `CurvedContracts`. It covers 172 claims: those of the report `main.tex`, the 49 DRT results ported to curved contracts, and repaired companions. Each claim is settled, either proved (128) or refuted by a machine-checked counterexample (44), with axioms `propext`, `Classical.choice` and `Quot.sound` only. See `CURVED_FINDINGS.md`.
 
 ## Layout
 
@@ -18,6 +18,13 @@ Contracts* (EC 2019, [arXiv:1808.03713](https://arxiv.org/abs/1808.03713)).
 | `blueprint/*.md` | One proof plan per result file, written before the proofs. The final proofs sometimes take a different route; the Lean files are authoritative. |
 | `PAPER_ERRATA.md` | Where DRT's text is wrong or imprecise, with counterexamples, and what the Lean statements say instead. |
 | `scripts/check_showcase_sync.py` | Checks that `Definition.lean` and `Results/` state exactly what `Showcase.lean` states (verbatim definitions; identical `pp.all` elaboration of every statement). |
+| `CurvedContracts/Showcase.lean` | Stage C reference file: every curved-contract definition and claim (`def X : Prop`), audited by five independent auditors. Frozen; not imported by the root. |
+| `CurvedContracts/Definition.lean`, `CurvedContracts/Prelims/*.lean` | Stage C definitions (verbatim from the Showcase) and shared APIs: `Phi` (φ_λ), `Transfer` (Φ, mgf, layer cake, support extremes, TP₂), `Reduction` (curved on M = linear on the transformed model, curvature sets, CUR bounds, scaling). |
+| `CurvedContracts/Results/*.lean` | One file per main.tex item or ported DRT row (75 files, 172 claims). Each claim `X` has a verdict `X_verdict : X` (proved) or `X_verdict : ¬ X` (refuted). |
+| `CurvedContracts/DefinitionTests.lean` | Proved sanity checks pinning down the Stage C definitions. |
+| `CURVED_FINDINGS.md` | Stage C results: the new bound `OPT ≤ (n − 1)·CUR` under MLRP, the main.tex errata, and which DRT results survive for curved contracts. |
+| `blueprint/curved/` | Stage C porting table, statement audits, blueprints, and independent reviews of every refutation. |
+| `scripts/check_curved_file.py` | Stage C per-file checker: frozen statements, verdict shape `X` or `¬ X`, no loopholes, compiles. |
 | `vendor/atlas-lean/` | 8 files copied unchanged from facebookresearch/atlas-lean @ `0be3f06`. See `VENDOR.md`. |
 
 ## Build
@@ -33,11 +40,12 @@ lake build
 ## Checking
 
 ```sh
-lake build                              # builds everything; only Showcase.lean reports `sorry`
-python3 scripts/check_showcase_sync.py  # Results/ state exactly what Showcase states
+lake build                                         # builds everything; only the two Showcase.lean files report `sorry`
+python3 scripts/check_showcase_sync.py --lib all   # Results/ state exactly what Showcase states (both libraries)
+python3 scripts/check_curved_file.py CurvedContracts/Results/*.lean   # Stage C verdict files
 ```
 
-`Showcase.lean` keeps its `sorry`s on purpose: it is the frozen statement reference.
+The two `Showcase.lean` files keep their `sorry`s on purpose: they are the frozen statement references.
 
 ## Reused from atlas-lean
 

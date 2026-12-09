@@ -1,5 +1,7 @@
 # Blueprint: `CurvedContracts/Results/ThmFinite.lean` (main.tex Thm 16, structure of `Λ_a`)
 
+> **Status (final): proved.** This blueprint predates the proof; see the Lean file and `CURVED_FINDINGS.md` §4.
+
 Writer: bpB. Labels refer to `Sec4Reduction.md` §2.
 
 | claim | verdict | difficulty |

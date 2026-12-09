@@ -1,5 +1,7 @@
 # Stage C blueprints: curved contracts
 
+**Status: complete.** All 172 claims are settled (128 proved, 44 refuted), using standard axioms only; see `CURVED_FINDINGS.md`. The blueprints were written before the proofs. Where they disagree with the Lean files, the Lean files are authoritative. In particular, the claims listed below as deferred or open (`prop_orders_c`, `thm_finite`, `tp_exponential_family`, and the Cor 6/7 ports) are now all proved.
+
 Each file in `CurvedContracts/Results/<File>.lean` has a blueprint `<File>.md`. A blueprint gives, for every claim in its file:
 - the expected verdict;
 - either a proof route or exact counterexample data;

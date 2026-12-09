@@ -1,5 +1,7 @@
 # Blueprint: `PortCorollary7` (port of DRT Corollary 7)
 
+> **Status (final): proved.** This blueprint predates the proof; see the Lean file and `CURVED_FINDINGS.md` §4.
+
 Lean file: `CurvedContracts/Results/PortCorollary7.lean`. Source: DRT Cor 7; PORTING #34 (G1).
 Stage B original: `corollary7` in `LinearContractTheory/Results/Corollary7.lean`: Thm 3's ladder with
 `δ = 1/2` and every cost shifted by `+1` (no A3).
